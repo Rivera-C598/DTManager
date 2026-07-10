@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect
 from django.views import View
 from django.contrib import messages
+from django.db import IntegrityError
 from .models import User
 
 
@@ -40,7 +41,12 @@ class RegisterView(View):
             messages.error(request, 'An account with that email already exists.')
             return render(request, self.template_name)
 
-        User.objects.create(name=name, email=email, password=password, role=role)
+        try:
+            User.objects.create(name=name, email=email, password=password, role=role)
+        except IntegrityError:
+            messages.error(request, 'An account with that email already exists.')
+            return render(request, self.template_name)
+
         messages.success(request, 'Registration successful! Please log in.')
         return redirect('login')
 
