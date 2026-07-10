@@ -1,10 +1,11 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
 from django.db import IntegrityError
-from .models import User
-from .mixins import LoginRequiredMixin
+from .models import User, Team, TeamMembership
+from .mixins import LoginRequiredMixin, RoleRequiredMixin
 from .utils import get_session_user
+from projects.models import Project
 
 
 class HomeView(View):
@@ -125,3 +126,124 @@ class EditProfileView(LoginRequiredMixin, View):
         request.session['name'] = user.name
         messages.success(request, 'Profile updated successfully.')
         return render(request, self.template_name, {'user': user})
+
+
+class TeamListView(LoginRequiredMixin, View):
+    template_name = 'users/team_list.html'
+
+    def get(self, request):
+        role = request.session.get('role')
+        if role == 'admin':
+            teams = Team.objects.all().order_by('name')
+        else:
+            teams = Team.objects.filter(teammembership__user_id=request.session['user_id']).order_by('name')
+        return render(request, self.template_name, {'teams': teams})
+
+
+class TeamCreateView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+    template_name = 'users/team_create.html'
+
+    def get(self, request):
+        return render(request, self.template_name)
+
+    def post(self, request):
+        name = request.POST.get('name', '').strip()
+        description = request.POST.get('description', '').strip()
+        if not name:
+            messages.error(request, 'Team name is required.')
+            return render(request, self.template_name)
+
+        team = Team.objects.create(name=name, description=description)
+        TeamMembership.objects.create(
+            user_id=request.session['user_id'],
+            team=team,
+            role=request.session['role'],
+        )
+        messages.success(request, f'Team "{team.name}" created.')
+        return redirect('team_detail', team_id=team.id)
+
+
+class TeamDetailView(LoginRequiredMixin, View):
+    template_name = 'users/team_detail.html'
+
+    def get(self, request, team_id):
+        team = get_object_or_404(Team, id=team_id)
+        role = request.session.get('role')
+        is_member = TeamMembership.objects.filter(team=team, user_id=request.session['user_id']).exists()
+        if role not in ('admin', 'manager') and not is_member:
+            messages.error(request, 'You are not a member of that team.')
+            return redirect('team_list')
+
+        memberships = TeamMembership.objects.select_related('user').filter(team=team)
+        can_manage = role == 'admin' or memberships.filter(
+            user_id=request.session['user_id'], role='manager'
+        ).exists()
+        context = {
+            'team': team,
+            'memberships': memberships,
+            'projects': Project.objects.filter(team=team),
+            'can_manage': can_manage,
+        }
+        return render(request, self.template_name, context)
+
+
+def _manages_team(request, team):
+    role = request.session.get('role')
+    return role == 'admin' or TeamMembership.objects.filter(
+        team=team, user_id=request.session['user_id'], role='manager'
+    ).exists()
+
+
+class TeamAddMemberView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+    template_name = 'users/team_add_member.html'
+
+    def get(self, request, team_id):
+        team = get_object_or_404(Team, id=team_id)
+        if not _manages_team(request, team):
+            messages.error(request, 'You do not have permission to manage that team.')
+            return redirect('team_detail', team_id=team.id)
+        return render(request, self.template_name, {'team': team})
+
+    def post(self, request, team_id):
+        team = get_object_or_404(Team, id=team_id)
+        if not _manages_team(request, team):
+            messages.error(request, 'You do not have permission to manage that team.')
+            return redirect('team_detail', team_id=team.id)
+
+        email = request.POST.get('email', '').strip().lower()
+        role = request.POST.get('role')
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist:
+            messages.error(request, 'No user found with that email.')
+            return render(request, self.template_name, {'team': team})
+
+        if role not in ('manager', 'member'):
+            messages.error(request, 'Please select a valid role.')
+            return render(request, self.template_name, {'team': team})
+
+        if TeamMembership.objects.filter(team=team, user=user).exists():
+            messages.error(request, f'{user.name} is already a member of this team.')
+            return render(request, self.template_name, {'team': team})
+
+        TeamMembership.objects.create(user=user, team=team, role=role)
+        messages.success(request, f'{user.name} added to {team.name}.')
+        return redirect('team_detail', team_id=team.id)
+
+
+class TeamRemoveMemberView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, team_id, membership_id):
+        team = get_object_or_404(Team, id=team_id)
+        if not _manages_team(request, team):
+            messages.error(request, 'You do not have permission to manage that team.')
+            return redirect('team_detail', team_id=team_id)
+
+        membership = get_object_or_404(TeamMembership, id=membership_id, team_id=team_id)
+        membership.delete()
+        messages.success(request, 'Member removed from team.')
+        return redirect('team_detail', team_id=team_id)

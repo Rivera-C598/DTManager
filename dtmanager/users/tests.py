@@ -239,3 +239,107 @@ class EditProfileViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'ada7@example.com')
+
+
+from users.models import Team, TeamMembership
+
+
+class TeamViewTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create(name='Mgr', email='mgr@example.com', password='x', role='manager')
+        self.member = User.objects.create(name='Mem', email='mem@example.com', password='x', role='member')
+        self.outsider = User.objects.create(name='Out', email='out@example.com', password='x', role='member')
+        self.admin = User.objects.create(name='Admin', email='admin@example.com', password='x', role='admin')
+
+    def _login_as(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['role'] = user.role
+        session.save()
+
+    def test_manager_can_create_team(self):
+        self._login_as(self.manager)
+        response = self.client.post(reverse('team_create'), {
+            'name': 'Alpha Team',
+            'description': 'Builds things',
+        })
+        team = Team.objects.get(name='Alpha Team')
+        self.assertRedirects(response, reverse('team_detail', args=[team.id]))
+        self.assertTrue(TeamMembership.objects.filter(team=team, user=self.manager, role='manager').exists())
+
+    def test_member_cannot_create_team(self):
+        self._login_as(self.member)
+        response = self.client.post(reverse('team_create'), {'name': 'Beta Team'})
+        self.assertRedirects(response, reverse('login'))
+        self.assertFalse(Team.objects.filter(name='Beta Team').exists())
+
+    def test_team_list_scoped_to_own_teams(self):
+        team_a = Team.objects.create(name='Team A')
+        team_b = Team.objects.create(name='Team B')
+        TeamMembership.objects.create(user=self.member, team=team_a, role='member')
+
+        self._login_as(self.member)
+        response = self.client.get(reverse('team_list'))
+        self.assertContains(response, 'Team A')
+        self.assertNotContains(response, 'Team B')
+
+    def test_admin_sees_all_teams(self):
+        Team.objects.create(name='Team A')
+        Team.objects.create(name='Team B')
+
+        self._login_as(self.admin)
+        response = self.client.get(reverse('team_list'))
+        self.assertContains(response, 'Team A')
+        self.assertContains(response, 'Team B')
+
+    def test_non_member_cannot_view_team_detail(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.member, team=team, role='member')
+
+        self._login_as(self.outsider)
+        response = self.client.get(reverse('team_detail', args=[team.id]))
+        self.assertRedirects(response, reverse('team_list'))
+
+    def test_manager_can_add_member_by_email(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=team, role='manager')
+
+        self._login_as(self.manager)
+        response = self.client.post(reverse('team_add_member', args=[team.id]), {
+            'email': 'mem@example.com',
+            'role': 'member',
+        })
+        self.assertRedirects(response, reverse('team_detail', args=[team.id]))
+        self.assertTrue(TeamMembership.objects.filter(team=team, user=self.member, role='member').exists())
+
+    def test_manager_cannot_add_member_to_team_they_do_not_manage(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.outsider, team=team, role='manager')
+
+        self._login_as(self.manager)
+        response = self.client.post(reverse('team_add_member', args=[team.id]), {
+            'email': 'mem@example.com',
+            'role': 'member',
+        })
+        self.assertRedirects(response, reverse('team_detail', args=[team.id]))
+        self.assertFalse(TeamMembership.objects.filter(team=team, user=self.member).exists())
+
+    def test_manager_can_remove_member(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=team, role='manager')
+        membership = TeamMembership.objects.create(user=self.member, team=team, role='member')
+
+        self._login_as(self.manager)
+        response = self.client.post(reverse('team_remove_member', args=[team.id, membership.id]))
+        self.assertRedirects(response, reverse('team_detail', args=[team.id]))
+        self.assertFalse(TeamMembership.objects.filter(id=membership.id).exists())
+
+    def test_manager_cannot_remove_member_from_team_they_do_not_manage(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.outsider, team=team, role='manager')
+        membership = TeamMembership.objects.create(user=self.member, team=team, role='member')
+
+        self._login_as(self.manager)
+        response = self.client.post(reverse('team_remove_member', args=[team.id, membership.id]))
+        self.assertRedirects(response, reverse('team_detail', args=[team.id]))
+        self.assertTrue(TeamMembership.objects.filter(id=membership.id).exists())
