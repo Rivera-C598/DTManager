@@ -1,12 +1,15 @@
 from django.shortcuts import redirect
 from django.contrib import messages
+from .models import User
 
 
 class LoginRequiredMixin:
     login_redirect = 'login'
 
     def dispatch(self, request, *args, **kwargs):
-        if not request.session.get('user_id'):
+        user_id = request.session.get('user_id')
+        if not user_id or not User.objects.filter(id=user_id).exists():
+            request.session.flush()
             messages.error(request, 'Please login first.')
             return redirect(self.login_redirect)
         return super().dispatch(request, *args, **kwargs)
@@ -18,7 +21,9 @@ class RoleRequiredMixin:
     permission_denied_redirect = 'login'
 
     def dispatch(self, request, *args, **kwargs):
-        if not request.session.get('user_id'):
+        user_id = request.session.get('user_id')
+        if not user_id or not User.objects.filter(id=user_id).exists():
+            request.session.flush()
             messages.error(request, 'Please login first.')
             return redirect(self.login_redirect)
 

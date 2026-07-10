@@ -92,20 +92,36 @@ class EditProfileView(LoginRequiredMixin, View):
 
     def post(self, request):
         user = get_session_user(request)
-        user.name = request.POST.get('name', '').strip()
-        user.email = request.POST.get('email', '').strip().lower()
+        name = request.POST.get('name', '').strip()
+        email = request.POST.get('email', '').strip().lower()
+
+        if User.objects.exclude(id=user.id).filter(email=email).exists():
+            messages.error(request, 'That email is already in use by another account.')
+            return render(request, self.template_name, {'user': user})
+
+        user.name = name
+        user.email = email
 
         new_password = request.POST.get('new_password')
         confirm_password = request.POST.get('confirm_password')
         if new_password:
             if new_password != confirm_password:
-                user.save()
+                try:
+                    user.save()
+                except IntegrityError:
+                    messages.error(request, 'That email is already in use by another account.')
+                    return render(request, self.template_name, {'user': user})
                 request.session['name'] = user.name
                 messages.warning(request, 'Profile updated, but passwords did not match so password was not changed.')
                 return render(request, self.template_name, {'user': user})
             user.password = new_password
 
-        user.save()
+        try:
+            user.save()
+        except IntegrityError:
+            messages.error(request, 'That email is already in use by another account.')
+            return render(request, self.template_name, {'user': user})
+
         request.session['name'] = user.name
         messages.success(request, 'Profile updated successfully.')
         return render(request, self.template_name, {'user': user})

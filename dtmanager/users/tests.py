@@ -107,6 +107,7 @@ def _build_request(factory, path='/'):
 class MixinTests(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
+        self.user = User.objects.create(name='Mixin User', email='mixinuser@example.com', password='x', role='member')
 
     def test_login_required_mixin_redirects_anonymous_user(self):
         request = _build_request(self.factory)
@@ -116,7 +117,7 @@ class MixinTests(TestCase):
 
     def test_login_required_mixin_allows_logged_in_user(self):
         request = _build_request(self.factory)
-        request.session['user_id'] = 1
+        request.session['user_id'] = self.user.id
         response = _ProtectedView.as_view()(request)
         self.assertEqual(response.status_code, 200)
 
@@ -128,7 +129,7 @@ class MixinTests(TestCase):
 
     def test_role_required_mixin_blocks_wrong_role(self):
         request = _build_request(self.factory)
-        request.session['user_id'] = 1
+        request.session['user_id'] = self.user.id
         request.session['role'] = 'member'
         response = _ManagerOnlyView.as_view()(request)
         self.assertEqual(response.status_code, 302)
@@ -136,17 +137,34 @@ class MixinTests(TestCase):
 
     def test_role_required_mixin_allows_admin_regardless_of_allowed_roles(self):
         request = _build_request(self.factory)
-        request.session['user_id'] = 1
+        request.session['user_id'] = self.user.id
         request.session['role'] = 'admin'
         response = _ManagerOnlyView.as_view()(request)
         self.assertEqual(response.status_code, 200)
 
     def test_role_required_mixin_allows_matching_role(self):
         request = _build_request(self.factory)
-        request.session['user_id'] = 1
+        request.session['user_id'] = self.user.id
         request.session['role'] = 'manager'
         response = _ManagerOnlyView.as_view()(request)
         self.assertEqual(response.status_code, 200)
+
+    def test_login_required_mixin_redirects_and_flushes_when_session_user_deleted(self):
+        request = _build_request(self.factory)
+        request.session['user_id'] = 999999
+        response = _ProtectedView.as_view()(request)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/login/')
+        self.assertNotIn('user_id', request.session)
+
+    def test_role_required_mixin_redirects_and_flushes_when_session_user_deleted(self):
+        request = _build_request(self.factory)
+        request.session['user_id'] = 999999
+        request.session['role'] = 'manager'
+        response = _ManagerOnlyView.as_view()(request)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/login/')
+        self.assertNotIn('user_id', request.session)
 
 
 class SessionUserHelperTests(TestCase):
@@ -210,3 +228,14 @@ class EditProfileViewTests(TestCase):
         })
         self.user.refresh_from_db()
         self.assertEqual(self.user.password, 'old123')
+
+    def test_rejects_duplicate_email_on_update(self):
+        User.objects.create(name='Other', email='taken@example.com', password='x', role='member')
+        self._login()
+        response = self.client.post(reverse('edit_profile'), {
+            'name': 'Ada',
+            'email': 'taken@example.com',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'ada7@example.com')
