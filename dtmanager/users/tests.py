@@ -162,3 +162,51 @@ class SessionUserHelperTests(TestCase):
         request.session['user_id'] = user.id
         result = get_session_user(request)
         self.assertEqual(result.id, user.id)
+
+
+class EditProfileViewTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create(name='Ada', email='ada7@example.com', password='old123', role='member')
+
+    def _login(self):
+        session = self.client.session
+        session['user_id'] = self.user.id
+        session['role'] = self.user.role
+        session.save()
+
+    def test_requires_login(self):
+        response = self.client.get(reverse('edit_profile'))
+        self.assertRedirects(response, reverse('login'))
+
+    def test_updates_name_and_email(self):
+        self._login()
+        response = self.client.post(reverse('edit_profile'), {
+            'name': 'Ada K',
+            'email': 'adak@example.com',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.name, 'Ada K')
+        self.assertEqual(self.user.email, 'adak@example.com')
+
+    def test_updates_password_when_confirmed(self):
+        self._login()
+        self.client.post(reverse('edit_profile'), {
+            'name': 'Ada',
+            'email': 'ada7@example.com',
+            'new_password': 'newpass1',
+            'confirm_password': 'newpass1',
+        })
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, 'newpass1')
+
+    def test_rejects_mismatched_password_change(self):
+        self._login()
+        self.client.post(reverse('edit_profile'), {
+            'name': 'Ada',
+            'email': 'ada7@example.com',
+            'new_password': 'newpass1',
+            'confirm_password': 'nope',
+        })
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.password, 'old123')

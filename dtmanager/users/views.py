@@ -3,6 +3,8 @@ from django.views import View
 from django.contrib import messages
 from django.db import IntegrityError
 from .models import User
+from .mixins import LoginRequiredMixin
+from .utils import get_session_user
 
 
 class HomeView(View):
@@ -79,3 +81,31 @@ class LogoutView(View):
         request.session.flush()
         messages.success(request, 'You have been logged out.')
         return redirect('index')
+
+
+class EditProfileView(LoginRequiredMixin, View):
+    template_name = 'users/edit_profile.html'
+
+    def get(self, request):
+        user = get_session_user(request)
+        return render(request, self.template_name, {'user': user})
+
+    def post(self, request):
+        user = get_session_user(request)
+        user.name = request.POST.get('name', '').strip()
+        user.email = request.POST.get('email', '').strip().lower()
+
+        new_password = request.POST.get('new_password')
+        confirm_password = request.POST.get('confirm_password')
+        if new_password:
+            if new_password != confirm_password:
+                user.save()
+                request.session['name'] = user.name
+                messages.warning(request, 'Profile updated, but passwords did not match so password was not changed.')
+                return render(request, self.template_name, {'user': user})
+            user.password = new_password
+
+        user.save()
+        request.session['name'] = user.name
+        messages.success(request, 'Profile updated successfully.')
+        return render(request, self.template_name, {'user': user})
