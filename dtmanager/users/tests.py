@@ -74,3 +74,91 @@ class AuthViewTests(TestCase):
         response = self.client.get(reverse('logout'))
         self.assertRedirects(response, reverse('index'))
         self.assertNotIn('user_id', self.client.session)
+
+
+from django.test import RequestFactory
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.contrib.messages.middleware import MessageMiddleware
+from django.views import View
+from django.http import HttpResponse
+from users.mixins import LoginRequiredMixin, RoleRequiredMixin
+
+
+class _ProtectedView(LoginRequiredMixin, View):
+    def get(self, request):
+        return HttpResponse('ok')
+
+
+class _ManagerOnlyView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def get(self, request):
+        return HttpResponse('ok')
+
+
+def _build_request(factory, path='/'):
+    request = factory.get(path)
+    SessionMiddleware(lambda r: None).process_request(request)
+    request.session.save()
+    MessageMiddleware(lambda r: None).process_request(request)
+    return request
+
+
+class MixinTests(TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_login_required_mixin_redirects_anonymous_user(self):
+        request = _build_request(self.factory)
+        response = _ProtectedView.as_view()(request)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/login/')
+
+    def test_login_required_mixin_allows_logged_in_user(self):
+        request = _build_request(self.factory)
+        request.session['user_id'] = 1
+        response = _ProtectedView.as_view()(request)
+        self.assertEqual(response.status_code, 200)
+
+    def test_role_required_mixin_redirects_anonymous_user_to_login(self):
+        request = _build_request(self.factory)
+        response = _ManagerOnlyView.as_view()(request)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/login/')
+
+    def test_role_required_mixin_blocks_wrong_role(self):
+        request = _build_request(self.factory)
+        request.session['user_id'] = 1
+        request.session['role'] = 'member'
+        response = _ManagerOnlyView.as_view()(request)
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.url, '/login/')
+
+    def test_role_required_mixin_allows_admin_regardless_of_allowed_roles(self):
+        request = _build_request(self.factory)
+        request.session['user_id'] = 1
+        request.session['role'] = 'admin'
+        response = _ManagerOnlyView.as_view()(request)
+        self.assertEqual(response.status_code, 200)
+
+    def test_role_required_mixin_allows_matching_role(self):
+        request = _build_request(self.factory)
+        request.session['user_id'] = 1
+        request.session['role'] = 'manager'
+        response = _ManagerOnlyView.as_view()(request)
+        self.assertEqual(response.status_code, 200)
+
+
+class SessionUserHelperTests(TestCase):
+    def test_returns_none_when_not_logged_in(self):
+        from users.utils import get_session_user
+        request = _build_request(RequestFactory())
+        self.assertIsNone(get_session_user(request))
+
+    def test_returns_user_when_logged_in(self):
+        from users.utils import get_session_user
+        user = User.objects.create(name='Ada', email='ada6@example.com', password='x', role='member')
+        request = _build_request(RequestFactory())
+        request.session['user_id'] = user.id
+        result = get_session_user(request)
+        self.assertEqual(result.id, user.id)
