@@ -1,3 +1,137 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views import View
+from django.contrib import messages
+from .models import Project
+from users.mixins import LoginRequiredMixin, RoleRequiredMixin
+from users.models import Team, TeamMembership
 
-# Create your views here.
+
+class ProjectListView(LoginRequiredMixin, View):
+    template_name = 'projects/project_list.html'
+
+    def get(self, request):
+        role = request.session.get('role')
+        if role == 'admin':
+            projects = Project.objects.select_related('team').all().order_by('-created_at')
+        else:
+            projects = Project.objects.select_related('team').filter(
+                team__teammembership__user_id=request.session['user_id']
+            ).distinct().order_by('-created_at')
+        return render(request, self.template_name, {'projects': projects})
+
+
+class ProjectCreateView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+    template_name = 'projects/project_create.html'
+
+    def get(self, request):
+        return render(request, self.template_name, {'teams': self._available_teams(request)})
+
+    def post(self, request):
+        teams = self._available_teams(request)
+        name = request.POST.get('name', '').strip()
+        description = request.POST.get('description', '').strip()
+        team_id = request.POST.get('team_id')
+
+        if not name or not team_id:
+            messages.error(request, 'Name and team are required.')
+            return render(request, self.template_name, {'teams': teams})
+
+        if not teams.filter(id=team_id).exists():
+            messages.error(request, 'Invalid team selected.')
+            return render(request, self.template_name, {'teams': teams})
+
+        project = Project.objects.create(
+            name=name,
+            description=description,
+            created_by_id=request.session['user_id'],
+            team_id=team_id,
+        )
+        messages.success(request, f'Project "{project.name}" created.')
+        return redirect('project_detail', project_id=project.id)
+
+    def _available_teams(self, request):
+        role = request.session.get('role')
+        if role == 'admin':
+            return Team.objects.all().order_by('name')
+        return Team.objects.filter(
+            teammembership__user_id=request.session['user_id'],
+            teammembership__role='manager',
+        ).order_by('name')
+
+
+class ProjectDetailView(LoginRequiredMixin, View):
+    template_name = 'projects/project_detail.html'
+
+    def get(self, request, project_id):
+        project = get_object_or_404(Project, id=project_id)
+        role = request.session.get('role')
+        is_member = project.team and TeamMembership.objects.filter(
+            team=project.team, user_id=request.session['user_id']
+        ).exists()
+        if role != 'admin' and not is_member:
+            messages.error(request, 'You do not have access to that project.')
+            return redirect('project_list')
+
+        can_manage = role == 'admin' or TeamMembership.objects.filter(
+            team=project.team, user_id=request.session['user_id'], role='manager'
+        ).exists()
+        tasks = project.tasks.all()
+        if not can_manage:
+            tasks = tasks.filter(assigned_users__id=request.session['user_id'])
+        context = {
+            'project': project,
+            'tasks': tasks.order_by('-created_at'),
+            'can_manage': can_manage,
+        }
+        return render(request, self.template_name, context)
+
+
+class ProjectEditView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+    template_name = 'projects/project_edit.html'
+
+    def get(self, request, project_id):
+        project = self._get_editable_project(request, project_id)
+        if project is None:
+            return redirect('project_list')
+        return render(request, self.template_name, {'project': project})
+
+    def post(self, request, project_id):
+        project = self._get_editable_project(request, project_id)
+        if project is None:
+            return redirect('project_list')
+
+        project.name = request.POST.get('name', '').strip()
+        project.description = request.POST.get('description', '').strip()
+        project.save()
+        messages.success(request, 'Project updated.')
+        return redirect('project_detail', project_id=project.id)
+
+    def _get_editable_project(self, request, project_id):
+        project = get_object_or_404(Project, id=project_id)
+        role = request.session.get('role')
+        can_manage = role == 'admin' or TeamMembership.objects.filter(
+            team=project.team, user_id=request.session['user_id'], role='manager'
+        ).exists()
+        if not can_manage:
+            messages.error(request, 'You do not have permission to edit that project.')
+            return None
+        return project
+
+
+class ProjectDeleteView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, project_id):
+        project = get_object_or_404(Project, id=project_id)
+        role = request.session.get('role')
+        can_manage = role == 'admin' or TeamMembership.objects.filter(
+            team=project.team, user_id=request.session['user_id'], role='manager'
+        ).exists()
+        if not can_manage:
+            messages.error(request, 'You do not have permission to delete that project.')
+            return redirect('project_list')
+        project.delete()
+        messages.success(request, 'Project deleted.')
+        return redirect('project_list')

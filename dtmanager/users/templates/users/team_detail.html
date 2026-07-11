@@ -53,9 +53,12 @@
     {% endif %}
 
     <h4 class="mt-4">Projects</h4>
+    {% if can_manage %}
+      <a class="btn btn-secondary btn-sm mb-2" href="{% url 'project_create' %}">+ New Project</a>
+    {% endif %}
     <ul class="list-group">
       {% for project in projects %}
-        <li class="list-group-item">{{ project.name }}</li>
+        <li class="list-group-item"><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></li>
       {% empty %}
         <li class="list-group-item">No projects yet.</li>
       {% endfor %}
