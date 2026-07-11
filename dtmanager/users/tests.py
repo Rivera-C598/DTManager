@@ -482,3 +482,16 @@ class DashboardViewTests(TestCase):
         self._login_as(self.member)
         response = self.client.get(reverse('dashboard'))
         self.assertContains(response, 'Overdue')
+
+    def test_navbar_shows_role_badge(self):
+        self._login_as(self.manager)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, '<span class="badge bg-secondary">Manager</span>')
+
+        self._login_as(self.member)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, '<span class="badge bg-secondary">Member</span>')
+
+        self._login_as(self.admin)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, '<span class="badge bg-secondary">Admin</span>')
