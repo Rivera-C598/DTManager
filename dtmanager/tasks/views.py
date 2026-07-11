@@ -1,3 +1,234 @@
-from django.shortcuts import render
+from django.shortcuts import render, redirect, get_object_or_404
+from django.views import View
+from django.contrib import messages
+from .models import Task, TaskAssignment, Subtask, Reminder
+from projects.models import Project
+from users.mixins import LoginRequiredMixin, RoleRequiredMixin
+from users.models import TeamMembership
 
-# Create your views here.
+
+def _can_manage(request, task):
+    role = request.session.get('role')
+    return role == 'admin' or TeamMembership.objects.filter(
+        team=task.project.team, user_id=request.session['user_id'], role='manager'
+    ).exists()
+
+
+class TaskCreateView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+    template_name = 'tasks/task_create.html'
+
+    def get(self, request, project_id):
+        project = self._get_manageable_project(request, project_id)
+        if project is None:
+            return redirect('project_list')
+        return render(request, self.template_name, {'project': project})
+
+    def post(self, request, project_id):
+        project = self._get_manageable_project(request, project_id)
+        if project is None:
+            return redirect('project_list')
+
+        title = request.POST.get('title', '').strip()
+        if not title:
+            messages.error(request, 'Title is required.')
+            return render(request, self.template_name, {'project': project})
+
+        task = Task.objects.create(
+            title=title,
+            description=request.POST.get('description', '').strip(),
+            due_date=request.POST.get('due_date') or None,
+            status=request.POST.get('status') or 'pending',
+            priority=request.POST.get('priority') or 'medium',
+            created_by_id=request.session['user_id'],
+            project=project,
+        )
+        messages.success(request, f'Task "{task.title}" created.')
+        return redirect('task_detail', task_id=task.id)
+
+    def _get_manageable_project(self, request, project_id):
+        project = get_object_or_404(Project, id=project_id)
+        role = request.session.get('role')
+        can_manage = role == 'admin' or TeamMembership.objects.filter(
+            team=project.team, user_id=request.session['user_id'], role='manager'
+        ).exists()
+        if not can_manage:
+            messages.error(request, 'You do not have permission to add tasks to that project.')
+            return None
+        return project
+
+
+class TaskDetailView(LoginRequiredMixin, View):
+    template_name = 'tasks/task_detail.html'
+
+    def get(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        can_manage = _can_manage(request, task)
+        is_assigned = TaskAssignment.objects.filter(task=task, user_id=request.session['user_id']).exists()
+        if not can_manage and not is_assigned:
+            messages.error(request, 'You do not have access to that task.')
+            return redirect('project_list')
+
+        context = {
+            'task': task,
+            'subtasks': task.subtasks.all(),
+            'assignments': TaskAssignment.objects.select_related('user').filter(task=task),
+            'reminders': task.reminders.all().order_by('reminder_time'),
+            'can_manage': can_manage,
+            'can_update_status': can_manage or is_assigned,
+            'team_members': TeamMembership.objects.select_related('user').filter(
+                team=task.project.team
+            ) if can_manage else None,
+        }
+        return render(request, self.template_name, context)
+
+
+class TaskEditView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+    template_name = 'tasks/task_edit.html'
+
+    def get(self, request, task_id):
+        task = self._get_manageable_task(request, task_id)
+        if task is None:
+            return redirect('project_list')
+        return render(request, self.template_name, {'task': task})
+
+    def post(self, request, task_id):
+        task = self._get_manageable_task(request, task_id)
+        if task is None:
+            return redirect('project_list')
+
+        task.title = request.POST.get('title', '').strip()
+        task.description = request.POST.get('description', '').strip()
+        task.due_date = request.POST.get('due_date') or None
+        task.status = request.POST.get('status', task.status)
+        task.priority = request.POST.get('priority', task.priority)
+        task.save()
+        messages.success(request, 'Task updated.')
+        return redirect('task_detail', task_id=task.id)
+
+    def _get_manageable_task(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        if not _can_manage(request, task):
+            messages.error(request, 'You do not have permission to edit that task.')
+            return None
+        return task
+
+
+class TaskDeleteView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        if not _can_manage(request, task):
+            messages.error(request, 'You do not have permission to delete that task.')
+            return redirect('task_detail', task_id=task.id)
+        project_id = task.project_id
+        task.delete()
+        messages.success(request, 'Task deleted.')
+        return redirect('project_detail', project_id=project_id)
+
+
+class TaskStatusUpdateView(LoginRequiredMixin, View):
+    def post(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        is_assigned = TaskAssignment.objects.filter(task=task, user_id=request.session['user_id']).exists()
+        if not (is_assigned or _can_manage(request, task)):
+            messages.error(request, 'You do not have permission to update that task.')
+            return redirect('project_list')
+
+        status = request.POST.get('status')
+        if status not in dict(Task.STATUS_CHOICES):
+            messages.error(request, 'Invalid status.')
+            return redirect('task_detail', task_id=task.id)
+
+        task.status = status
+        task.save()
+        messages.success(request, 'Task status updated.')
+        return redirect('task_detail', task_id=task.id)
+
+
+class SubtaskCreateView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        if not _can_manage(request, task):
+            messages.error(request, 'You do not have permission to add subtasks.')
+            return redirect('task_detail', task_id=task.id)
+
+        title = request.POST.get('title', '').strip()
+        if title:
+            Subtask.objects.create(task=task, title=title)
+            messages.success(request, 'Subtask added.')
+        return redirect('task_detail', task_id=task.id)
+
+
+class SubtaskToggleView(LoginRequiredMixin, View):
+    STATUS_ORDER = ['pending', 'in_progress', 'completed']
+
+    def post(self, request, task_id, subtask_id):
+        subtask = get_object_or_404(Subtask, id=subtask_id, task_id=task_id)
+        is_assigned = TaskAssignment.objects.filter(task_id=task_id, user_id=request.session['user_id']).exists()
+        if not (is_assigned or _can_manage(request, subtask.task)):
+            messages.error(request, 'You do not have permission to update that subtask.')
+            return redirect('task_detail', task_id=task_id)
+
+        current_index = self.STATUS_ORDER.index(subtask.status) if subtask.status in self.STATUS_ORDER else 0
+        subtask.status = self.STATUS_ORDER[(current_index + 1) % len(self.STATUS_ORDER)]
+        subtask.save()
+        return redirect('task_detail', task_id=task_id)
+
+
+class TaskAssignView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        if not _can_manage(request, task):
+            messages.error(request, 'You do not have permission to assign that task.')
+            return redirect('task_detail', task_id=task.id)
+
+        user_id = request.POST.get('user_id')
+        is_team_member = TeamMembership.objects.filter(team=task.project.team, user_id=user_id).exists()
+        if not is_team_member:
+            messages.error(request, "That user is not a member of this task's team.")
+            return redirect('task_detail', task_id=task.id)
+
+        TaskAssignment.objects.get_or_create(task=task, user_id=user_id)
+        messages.success(request, 'User assigned to task.')
+        return redirect('task_detail', task_id=task.id)
+
+
+class TaskUnassignView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, task_id, user_id):
+        task = get_object_or_404(Task, id=task_id)
+        if not _can_manage(request, task):
+            messages.error(request, 'You do not have permission to modify assignments.')
+            return redirect('task_detail', task_id=task.id)
+
+        TaskAssignment.objects.filter(task=task, user_id=user_id).delete()
+        messages.success(request, 'User unassigned from task.')
+        return redirect('task_detail', task_id=task.id)
+
+
+class ReminderCreateView(RoleRequiredMixin, View):
+    allowed_roles = ['manager']
+
+    def post(self, request, task_id):
+        task = get_object_or_404(Task, id=task_id)
+        if not _can_manage(request, task):
+            messages.error(request, 'You do not have permission to add reminders.')
+            return redirect('task_detail', task_id=task.id)
+
+        reminder_time = request.POST.get('reminder_time')
+        reminder_type = request.POST.get('reminder_type')
+        if not reminder_time or reminder_type not in ('email', 'popup'):
+            messages.error(request, 'A valid date/time and reminder type are required.')
+            return redirect('task_detail', task_id=task.id)
+
+        Reminder.objects.create(task=task, reminder_time=reminder_time, reminder_type=reminder_type)
+        messages.success(request, 'Reminder added.')
+        return redirect('task_detail', task_id=task.id)

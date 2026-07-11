@@ -1,3 +1,135 @@
 from django.test import TestCase
+from django.urls import reverse
+from users.models import User, Team, TeamMembership
+from projects.models import Project
+from tasks.models import Task, TaskAssignment, Subtask, Reminder
 
-# Create your tests here.
+
+class TaskViewTests(TestCase):
+    def setUp(self):
+        self.manager = User.objects.create(name='Mgr', email='mgr@example.com', password='x', role='manager')
+        self.member = User.objects.create(name='Mem', email='mem@example.com', password='x', role='member')
+        self.other_member = User.objects.create(name='Mem2', email='mem2@example.com', password='x', role='member')
+
+        self.team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=self.team, role='manager')
+        TeamMembership.objects.create(user=self.member, team=self.team, role='member')
+
+        self.project = Project.objects.create(name='Website', created_by=self.manager, team=self.team)
+
+    def _login_as(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['role'] = user.role
+        session.save()
+
+    def test_manager_can_create_task(self):
+        self._login_as(self.manager)
+        response = self.client.post(reverse('task_create', args=[self.project.id]), {
+            'title': 'Build homepage',
+            'description': 'Landing page',
+            'status': 'pending',
+            'priority': 'high',
+        })
+        task = Task.objects.get(title='Build homepage')
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertEqual(task.created_by, self.manager)
+        self.assertEqual(task.project, self.project)
+
+    def test_member_cannot_create_task(self):
+        self._login_as(self.member)
+        response = self.client.post(reverse('task_create', args=[self.project.id]), {'title': 'Sneaky'})
+        self.assertRedirects(response, reverse('login'))
+        self.assertFalse(Task.objects.filter(title='Sneaky').exists())
+
+    def test_outsider_cannot_view_task_detail(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.other_member)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertRedirects(response, reverse('project_list'))
+
+    def test_team_member_cannot_view_task_not_assigned_to_them(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.member)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertRedirects(response, reverse('project_list'))
+
+    def test_assigned_member_can_view_task_detail(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        TaskAssignment.objects.create(task=task, user=self.member)
+        self._login_as(self.member)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertEqual(response.status_code, 200)
+
+    def test_manager_can_view_any_task_in_their_teams_project(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertEqual(response.status_code, 200)
+
+    def test_assigned_member_can_update_status(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        TaskAssignment.objects.create(task=task, user=self.member)
+        self._login_as(self.member)
+        response = self.client.post(reverse('task_status_update', args=[task.id]), {'status': 'in_progress'})
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'in_progress')
+
+    def test_unassigned_member_cannot_update_status(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.member)
+        response = self.client.post(reverse('task_status_update', args=[task.id]), {'status': 'in_progress'})
+        self.assertRedirects(response, reverse('project_list'))
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'pending')
+
+    def test_manager_can_add_subtask(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.post(reverse('subtask_create', args=[task.id]), {'title': 'Design mockup'})
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertTrue(Subtask.objects.filter(task=task, title='Design mockup').exists())
+
+    def test_subtask_toggle_cycles_status(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        subtask = Subtask.objects.create(task=task, title='Design mockup', status='pending')
+        TaskAssignment.objects.create(task=task, user=self.member)
+        self._login_as(self.member)
+
+        self.client.post(reverse('subtask_toggle', args=[task.id, subtask.id]))
+        subtask.refresh_from_db()
+        self.assertEqual(subtask.status, 'in_progress')
+
+        self.client.post(reverse('subtask_toggle', args=[task.id, subtask.id]))
+        subtask.refresh_from_db()
+        self.assertEqual(subtask.status, 'completed')
+
+    def test_manager_can_assign_and_unassign_task(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+
+        response = self.client.post(reverse('task_assign', args=[task.id]), {'user_id': self.member.id})
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertTrue(TaskAssignment.objects.filter(task=task, user=self.member).exists())
+
+        response = self.client.post(reverse('task_unassign', args=[task.id, self.member.id]))
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertFalse(TaskAssignment.objects.filter(task=task, user=self.member).exists())
+
+    def test_manager_can_add_reminder(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.post(reverse('reminder_create', args=[task.id]), {
+            'reminder_time': '2026-08-01 09:00:00',
+            'reminder_type': 'popup',
+        })
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertTrue(Reminder.objects.filter(task=task, reminder_type='popup').exists())
+
+    def test_manager_can_delete_task(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.post(reverse('task_delete', args=[task.id]))
+        self.assertRedirects(response, reverse('project_detail', args=[self.project.id]))
+        self.assertFalse(Task.objects.filter(id=task.id).exists())
