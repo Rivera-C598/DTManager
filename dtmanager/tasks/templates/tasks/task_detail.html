@@ -110,7 +110,14 @@
     <h4>Reminders</h4>
     <ul class="list-group mb-2">
       {% for reminder in reminders %}
-        <li class="list-group-item">{{ reminder.reminder_time }} — {{ reminder.get_reminder_type_display }}</li>
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          <span>{{ reminder.reminder_time }} — {{ reminder.get_reminder_type_display }}</span>
+          {% if reminder.reminder_time < now %}
+            <span class="badge bg-danger">Overdue</span>
+          {% else %}
+            <span class="badge bg-info text-dark">Upcoming</span>
+          {% endif %}
+        </li>
       {% empty %}
         <li class="list-group-item">No reminders set.</li>
       {% endfor %}

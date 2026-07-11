@@ -97,6 +97,7 @@ class TaskDetailView(LoginRequiredMixin, View):
             'team_members': TeamMembership.objects.select_related('user').filter(
                 team=task.project.team
             ) if can_manage else None,
+            'now': timezone.now(),
         }
         return render(request, self.template_name, context)
 

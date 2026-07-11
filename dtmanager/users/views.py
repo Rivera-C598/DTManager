@@ -3,6 +3,7 @@ from django.views import View
 from django.contrib import messages
 from django.db import IntegrityError
 from django.db.models import Case, When, Value, IntegerField
+from django.utils import timezone
 from .models import User, Team, TeamMembership
 from .mixins import LoginRequiredMixin, RoleRequiredMixin
 from .utils import get_session_user
@@ -166,6 +167,7 @@ class DashboardView(LoginRequiredMixin, View):
             reminders = Reminder.objects.select_related('task').filter(task__assigned_users__id=user_id)
 
         context['reminders'] = reminders.order_by('reminder_time')[:10]
+        context['now'] = timezone.now()
         return render(request, self.template_name, context)
 
 

@@ -476,3 +476,9 @@ class DashboardViewTests(TestCase):
 
         self.assertIn('<del', content)
         self.assertLess(content.index('Build homepage'), content.index('Completed Assigned'))
+
+    def test_dashboard_shows_overdue_reminder_badge(self):
+        Reminder.objects.create(task=self.task, reminder_time='2020-01-01 09:00:00', reminder_type='popup')
+        self._login_as(self.member)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Overdue')

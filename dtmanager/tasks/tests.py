@@ -186,3 +186,17 @@ class TaskViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         task.refresh_from_db()
         self.assertEqual(task.status, 'pending')
+
+    def test_task_detail_shows_overdue_badge_for_past_reminder(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        Reminder.objects.create(task=task, reminder_time='2020-01-01 09:00:00', reminder_type='popup')
+        self._login_as(self.manager)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertContains(response, 'Overdue')
+
+    def test_task_detail_shows_upcoming_badge_for_future_reminder(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        Reminder.objects.create(task=task, reminder_time='2030-01-01 09:00:00', reminder_type='popup')
+        self._login_as(self.manager)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertContains(response, 'Upcoming')
