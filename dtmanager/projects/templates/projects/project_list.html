@@ -34,7 +34,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2>Projects</h2>
       {% if request.session.role == 'manager' or request.session.role == 'admin' %}
-        <a class="btn btn-primary" href="{% url 'project_create' %}">+ New Project</a>
+        <a class="btn btn-primary" href="{% url 'project_create' %}"><i class="bi bi-plus-lg"></i> New Project</a>
       {% endif %}
     </div>
     <table class="table table-striped">

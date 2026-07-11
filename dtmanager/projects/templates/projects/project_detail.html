@@ -46,7 +46,7 @@
 
     <h4 class="mt-4">Tasks</h4>
     {% if can_manage %}
-      <a class="btn btn-secondary btn-sm mb-2" href="{% url 'task_create' project.id %}">+ New Task</a>
+      <a class="btn btn-secondary btn-sm mb-2" href="{% url 'task_create' project.id %}"><i class="bi bi-plus-lg"></i> New Task</a>
     {% endif %}
     <ul class="list-group">
       {% for task in tasks %}
