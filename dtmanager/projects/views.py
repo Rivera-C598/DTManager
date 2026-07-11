@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
+from django.db.models import Case, When, Value, IntegerField
 from .models import Project
 from users.mixins import LoginRequiredMixin, RoleRequiredMixin
 from users.models import Team, TeamMembership
@@ -85,9 +86,16 @@ class ProjectDetailView(LoginRequiredMixin, View):
         tasks = project.tasks.all()
         if not can_manage:
             tasks = tasks.filter(assigned_users__id=request.session['user_id'])
+        tasks = tasks.annotate(
+            _status_rank=Case(
+                When(status='completed', then=Value(1)),
+                default=Value(0),
+                output_field=IntegerField(),
+            )
+        ).order_by('_status_rank', '-created_at')
         context = {
             'project': project,
-            'tasks': tasks.order_by('-created_at'),
+            'tasks': tasks,
             'can_manage': can_manage,
         }
         return render(request, self.template_name, context)

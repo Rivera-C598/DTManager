@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
 from django.db import IntegrityError
+from django.db.models import Case, When, Value, IntegerField
 from .models import User, Team, TeamMembership
 from .mixins import LoginRequiredMixin, RoleRequiredMixin
 from .utils import get_session_user
@@ -155,7 +156,13 @@ class DashboardView(LoginRequiredMixin, View):
         else:
             context['assigned_tasks'] = Task.objects.filter(
                 assigned_users__id=user_id
-            ).order_by('status', 'due_date')
+            ).annotate(
+                _status_rank=Case(
+                    When(status='completed', then=Value(1)),
+                    default=Value(0),
+                    output_field=IntegerField(),
+                )
+            ).order_by('_status_rank', 'due_date')
             reminders = Reminder.objects.select_related('task').filter(task__assigned_users__id=user_id)
 
         context['reminders'] = reminders.order_by('reminder_time')[:10]

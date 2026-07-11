@@ -110,3 +110,18 @@ class ProjectViewTests(TestCase):
         response = self.client.get(reverse('project_detail', args=[project.id]))
         self.assertContains(response, 'id="confirmDeleteModal"')
         self.assertContains(response, f'data-delete-url="{reverse("project_delete", args=[project.id])}"')
+
+    def test_completed_tasks_sort_to_bottom_and_show_strikethrough(self):
+        from tasks.models import Task
+        project = Project.objects.create(name='Sortable', created_by=self.manager, team=self.team)
+        Task.objects.create(title='Pending One', created_by=self.manager, project=project, status='pending')
+        Task.objects.create(title='Completed One', created_by=self.manager, project=project, status='completed')
+        Task.objects.create(title='InProgress One', created_by=self.manager, project=project, status='in_progress')
+
+        self._login_as(self.manager)
+        response = self.client.get(reverse('project_detail', args=[project.id]))
+        content = response.content.decode()
+
+        self.assertIn('<del', content)
+        self.assertLess(content.index('Pending One'), content.index('Completed One'))
+        self.assertLess(content.index('InProgress One'), content.index('Completed One'))

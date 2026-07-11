@@ -463,3 +463,16 @@ class DashboardViewTests(TestCase):
         response = self.client.get(reverse('dashboard'))
         self.assertContains(response, 'Build homepage')
         self.assertContains(response, 'Not mine')
+
+    def test_completed_assigned_tasks_sort_to_bottom_and_show_strikethrough(self):
+        completed_task = Task.objects.create(
+            title='Completed Assigned', created_by=self.manager, project=self.project, status='completed'
+        )
+        TaskAssignment.objects.create(task=completed_task, user=self.member)
+
+        self._login_as(self.member)
+        response = self.client.get(reverse('dashboard'))
+        content = response.content.decode()
+
+        self.assertIn('<del', content)
+        self.assertLess(content.index('Build homepage'), content.index('Completed Assigned'))

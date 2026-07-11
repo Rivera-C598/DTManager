@@ -47,7 +47,11 @@
     <ul class="list-group">
       {% for task in tasks %}
         <li class="list-group-item">
-          <a href="{% url 'task_detail' task.id %}">{{ task.title }}</a>
+          {% if task.status == 'completed' %}
+            <del class="text-muted"><a class="text-muted" href="{% url 'task_detail' task.id %}">{{ task.title }}</a></del>
+          {% else %}
+            <a href="{% url 'task_detail' task.id %}">{{ task.title }}</a>
+          {% endif %}
           <span class="badge bg-secondary">{{ task.get_status_display }}</span>
         </li>
       {% empty %}
