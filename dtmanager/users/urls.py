@@ -13,4 +13,6 @@ urlpatterns = [
     path('teams/<int:team_id>/', views.TeamDetailView.as_view(), name='team_detail'),
     path('teams/<int:team_id>/add-member/', views.TeamAddMemberView.as_view(), name='team_add_member'),
     path('teams/<int:team_id>/remove-member/<int:membership_id>/', views.TeamRemoveMemberView.as_view(), name='team_remove_member'),
+    path('manage/', views.AdminUserListView.as_view(), name='admin_user_list'),
+    path('manage/<int:user_id>/role/', views.AdminUserRoleUpdateView.as_view(), name='admin_user_role_update'),
 ]

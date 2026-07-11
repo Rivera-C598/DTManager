@@ -495,3 +495,44 @@ class DashboardViewTests(TestCase):
         self._login_as(self.admin)
         response = self.client.get(reverse('dashboard'))
         self.assertContains(response, '<span class="badge bg-secondary">Admin</span>')
+
+
+class AdminUserManagementTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create(name='Admin', email='admin5@example.com', password='x', role='admin')
+        self.manager = User.objects.create(name='Mgr', email='mgr5@example.com', password='x', role='manager')
+
+    def _login_as(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['role'] = user.role
+        session.save()
+
+    def test_admin_can_view_manage_users_page(self):
+        self._login_as(self.admin)
+        response = self.client.get(reverse('admin_user_list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Mgr')
+
+    def test_non_admin_cannot_view_manage_users_page(self):
+        self._login_as(self.manager)
+        response = self.client.get(reverse('admin_user_list'))
+        self.assertRedirects(response, reverse('login'))
+
+    def test_admin_can_change_user_role(self):
+        self._login_as(self.admin)
+        response = self.client.post(reverse('admin_user_role_update', args=[self.manager.id]), {
+            'role': 'admin',
+        })
+        self.assertRedirects(response, reverse('admin_user_list'))
+        self.manager.refresh_from_db()
+        self.assertEqual(self.manager.role, 'admin')
+
+    def test_admin_role_update_rejects_invalid_role(self):
+        self._login_as(self.admin)
+        response = self.client.post(reverse('admin_user_role_update', args=[self.manager.id]), {
+            'role': 'not-a-real-role',
+        })
+        self.assertRedirects(response, reverse('admin_user_list'))
+        self.manager.refresh_from_db()
+        self.assertEqual(self.manager.role, 'manager')

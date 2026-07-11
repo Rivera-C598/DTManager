@@ -15,6 +15,9 @@
           <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'team_list' %}">Teams</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'project_list' %}">Projects</a></li>
+          {% if request.session.role == 'admin' %}
+            <li class="nav-item"><a class="nav-link" href="{% url 'admin_user_list' %}">Manage Users</a></li>
+          {% endif %}
           <li class="nav-item"><a class="nav-link" href="{% url 'edit_profile' %}">{{ request.session.name }} <span class="badge bg-secondary">{{ request.session.role|title }}</span></a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'logout' %}">Logout</a></li>
         </ul>

@@ -305,3 +305,27 @@ class TeamRemoveMemberView(RoleRequiredMixin, View):
         membership.delete()
         messages.success(request, 'Member removed from team.')
         return redirect('team_detail', team_id=team_id)
+
+
+class AdminUserListView(RoleRequiredMixin, View):
+    allowed_roles = ['admin']
+    template_name = 'users/manage_users.html'
+
+    def get(self, request):
+        users = User.objects.all().order_by('name')
+        return render(request, self.template_name, {'users': users})
+
+
+class AdminUserRoleUpdateView(RoleRequiredMixin, View):
+    allowed_roles = ['admin']
+
+    def post(self, request, user_id):
+        user = get_object_or_404(User, id=user_id)
+        role = request.POST.get('role')
+        if role not in dict(User.ROLE_CHOICES):
+            messages.error(request, 'Invalid role.')
+            return redirect('admin_user_list')
+        user.role = role
+        user.save()
+        messages.success(request, f"{user.name}'s role updated to {role}.")
+        return redirect('admin_user_list')
