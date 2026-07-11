@@ -6,6 +6,7 @@ from .models import User, Team, TeamMembership
 from .mixins import LoginRequiredMixin, RoleRequiredMixin
 from .utils import get_session_user
 from projects.models import Project
+from tasks.models import Task, Reminder
 
 
 class HomeView(View):
@@ -74,7 +75,7 @@ class LoginView(View):
         request.session['role'] = user.role
         request.session['name'] = user.name
         messages.success(request, f'Welcome back, {user.name}!')
-        return redirect('index')
+        return redirect('dashboard')
 
 
 class LogoutView(View):
@@ -126,6 +127,33 @@ class EditProfileView(LoginRequiredMixin, View):
         request.session['name'] = user.name
         messages.success(request, 'Profile updated successfully.')
         return render(request, self.template_name, {'user': user})
+
+
+class DashboardView(LoginRequiredMixin, View):
+    template_name = 'users/dashboard.html'
+
+    def get(self, request):
+        role = request.session.get('role')
+        user_id = request.session['user_id']
+        context = {'role': role}
+
+        if role == 'admin':
+            context['teams'] = Team.objects.all().order_by('name')
+            context['projects'] = Project.objects.all().order_by('-created_at')
+            reminders = Reminder.objects.all()
+        elif role == 'manager':
+            teams = Team.objects.filter(teammembership__user_id=user_id).order_by('name')
+            context['teams'] = teams
+            context['projects'] = Project.objects.filter(team__in=teams).order_by('-created_at')
+            reminders = Reminder.objects.filter(task__project__team__in=teams)
+        else:
+            context['assigned_tasks'] = Task.objects.filter(
+                assigned_users__id=user_id
+            ).order_by('status', 'due_date')
+            reminders = Reminder.objects.filter(task__assigned_users__id=user_id)
+
+        context['reminders'] = reminders.order_by('reminder_time')[:10]
+        return render(request, self.template_name, context)
 
 
 class TeamListView(LoginRequiredMixin, View):

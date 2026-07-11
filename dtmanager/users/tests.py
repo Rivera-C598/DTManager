@@ -54,7 +54,7 @@ class AuthViewTests(TestCase):
             'email': 'ada3@example.com',
             'password': 'secret123',
         })
-        self.assertRedirects(response, reverse('index'))
+        self.assertRedirects(response, reverse('dashboard'))
         self.assertEqual(self.client.session['role'], 'member')
 
     def test_login_invalid_credentials_shows_error(self):
@@ -343,3 +343,59 @@ class TeamViewTests(TestCase):
         response = self.client.post(reverse('team_remove_member', args=[team.id, membership.id]))
         self.assertRedirects(response, reverse('team_detail', args=[team.id]))
         self.assertTrue(TeamMembership.objects.filter(id=membership.id).exists())
+
+
+from projects.models import Project
+from tasks.models import Task, TaskAssignment, Reminder
+
+
+class DashboardViewTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create(name='Admin', email='admin2@example.com', password='x', role='admin')
+        self.manager = User.objects.create(name='Mgr', email='mgr3@example.com', password='x', role='manager')
+        self.member = User.objects.create(name='Mem', email='mem3@example.com', password='x', role='member')
+        self.other_member = User.objects.create(name='Mem2', email='mem4@example.com', password='x', role='member')
+
+        self.team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=self.team, role='manager')
+        TeamMembership.objects.create(user=self.member, team=self.team, role='member')
+
+        self.other_team = Team.objects.create(name='Team B')
+
+        self.project = Project.objects.create(name='Website', created_by=self.manager, team=self.team)
+        self.task = Task.objects.create(title='Build homepage', created_by=self.manager, project=self.project)
+        TaskAssignment.objects.create(task=self.task, user=self.member)
+
+        self.other_task = Task.objects.create(title='Not mine', created_by=self.manager, project=self.project)
+        TaskAssignment.objects.create(task=self.other_task, user=self.other_member)
+
+    def _login_as(self, user):
+        session = self.client.session
+        session['user_id'] = user.id
+        session['role'] = user.role
+        session.save()
+
+    def test_admin_sees_all_teams(self):
+        self._login_as(self.admin)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Team A')
+        self.assertContains(response, 'Team B')
+
+    def test_manager_sees_only_own_teams(self):
+        self._login_as(self.manager)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Team A')
+        self.assertNotContains(response, 'Team B')
+
+    def test_member_sees_only_assigned_tasks(self):
+        self._login_as(self.member)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Build homepage')
+        self.assertNotContains(response, 'Not mine')
+
+    def test_login_redirects_to_dashboard(self):
+        response = self.client.post(reverse('login'), {
+            'email': 'mem3@example.com',
+            'password': 'x',
+        })
+        self.assertRedirects(response, reverse('dashboard'))

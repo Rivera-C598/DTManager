@@ -7,6 +7,7 @@ urlpatterns = [
     path('login/', views.LoginView.as_view(), name='login'),
     path('logout/', views.LogoutView.as_view(), name='logout'),
     path('profile/', views.EditProfileView.as_view(), name='edit_profile'),
+    path('dashboard/', views.DashboardView.as_view(), name='dashboard'),
     path('teams/', views.TeamListView.as_view(), name='team_list'),
     path('teams/create/', views.TeamCreateView.as_view(), name='team_create'),
     path('teams/<int:team_id>/', views.TeamDetailView.as_view(), name='team_detail'),
