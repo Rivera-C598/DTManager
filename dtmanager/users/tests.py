@@ -399,3 +399,18 @@ class DashboardViewTests(TestCase):
             'password': 'x',
         })
         self.assertRedirects(response, reverse('dashboard'))
+
+    def test_reminders_scoped_by_role(self):
+        from tasks.models import Reminder
+        Reminder.objects.create(task=self.task, reminder_time='2026-08-01 09:00:00', reminder_type='popup')
+        Reminder.objects.create(task=self.other_task, reminder_time='2026-08-02 09:00:00', reminder_type='popup')
+
+        self._login_as(self.member)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Build homepage')
+        self.assertNotContains(response, 'Not mine')
+
+        self._login_as(self.manager)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'Build homepage')
+        self.assertContains(response, 'Not mine')

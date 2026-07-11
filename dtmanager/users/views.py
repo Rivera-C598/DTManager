@@ -140,17 +140,17 @@ class DashboardView(LoginRequiredMixin, View):
         if role == 'admin':
             context['teams'] = Team.objects.all().order_by('name')
             context['projects'] = Project.objects.all().order_by('-created_at')
-            reminders = Reminder.objects.all()
+            reminders = Reminder.objects.select_related('task').all()
         elif role == 'manager':
             teams = Team.objects.filter(teammembership__user_id=user_id).order_by('name')
             context['teams'] = teams
             context['projects'] = Project.objects.filter(team__in=teams).order_by('-created_at')
-            reminders = Reminder.objects.filter(task__project__team__in=teams)
+            reminders = Reminder.objects.select_related('task').filter(task__project__team__in=teams)
         else:
             context['assigned_tasks'] = Task.objects.filter(
                 assigned_users__id=user_id
             ).order_by('status', 'due_date')
-            reminders = Reminder.objects.filter(task__assigned_users__id=user_id)
+            reminders = Reminder.objects.select_related('task').filter(task__assigned_users__id=user_id)
 
         context['reminders'] = reminders.order_by('reminder_time')[:10]
         return render(request, self.template_name, context)
