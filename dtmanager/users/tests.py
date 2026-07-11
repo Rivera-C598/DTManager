@@ -325,17 +325,31 @@ class TeamViewTests(TestCase):
         response = self.client.get(reverse('team_detail', args=[team.id]))
         self.assertRedirects(response, reverse('team_list'))
 
-    def test_manager_can_add_member_by_email(self):
+    def test_manager_can_add_member_by_selecting_user(self):
         team = Team.objects.create(name='Team A')
         TeamMembership.objects.create(user=self.manager, team=team, role='manager')
 
         self._login_as(self.manager)
         response = self.client.post(reverse('team_add_member', args=[team.id]), {
-            'email': 'mem@example.com',
+            'user_id': self.member.id,
             'role': 'member',
         })
         self.assertRedirects(response, reverse('team_detail', args=[team.id]))
         self.assertTrue(TeamMembership.objects.filter(team=team, user=self.member, role='member').exists())
+
+    def test_add_member_form_excludes_existing_members(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=team, role='manager')
+        TeamMembership.objects.create(user=self.member, team=team, role='member')
+
+        self._login_as(self.manager)
+        response = self.client.get(reverse('team_add_member', args=[team.id]))
+        # Note: assertNotContains(response, self.member.name) would be the naive check, but
+        # self.member.name is 'Mem', which is a substring of the static word "Member" that
+        # already appears in this page's heading/label/button copy — so it always "matches"
+        # regardless of dropdown contents. Assert on the actual <option> tag instead.
+        self.assertContains(response, f'<option value="{self.outsider.id}">')
+        self.assertNotContains(response, f'<option value="{self.member.id}">')
 
     def test_manager_cannot_add_member_to_team_they_do_not_manage(self):
         team = Team.objects.create(name='Team A')
@@ -343,7 +357,7 @@ class TeamViewTests(TestCase):
 
         self._login_as(self.manager)
         response = self.client.post(reverse('team_add_member', args=[team.id]), {
-            'email': 'mem@example.com',
+            'user_id': self.member.id,
             'role': 'member',
         })
         self.assertRedirects(response, reverse('team_detail', args=[team.id]))

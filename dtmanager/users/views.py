@@ -238,7 +238,7 @@ class TeamAddMemberView(RoleRequiredMixin, View):
         if not _manages_team(request, team):
             messages.error(request, 'You do not have permission to manage that team.')
             return redirect('team_detail', team_id=team.id)
-        return render(request, self.template_name, {'team': team})
+        return render(request, self.template_name, {'team': team, 'available_users': self._available_users(team)})
 
     def post(self, request, team_id):
         team = get_object_or_404(Team, id=team_id)
@@ -246,30 +246,41 @@ class TeamAddMemberView(RoleRequiredMixin, View):
             messages.error(request, 'You do not have permission to manage that team.')
             return redirect('team_detail', team_id=team.id)
 
-        email = request.POST.get('email', '').strip().lower()
-        role = request.POST.get('role')
+        available_users = self._available_users(team)
+        context = {'team': team, 'available_users': available_users}
 
         try:
-            user = User.objects.get(email=email)
-        except User.DoesNotExist:
-            messages.error(request, 'No user found with that email.')
-            return render(request, self.template_name, {'team': team})
+            user_id = int(request.POST.get('user_id'))
+        except (TypeError, ValueError):
+            messages.error(request, 'Please select a user.')
+            return render(request, self.template_name, context)
 
+        role = request.POST.get('role')
         if role not in ('manager', 'member'):
             messages.error(request, 'Please select a valid role.')
-            return render(request, self.template_name, {'team': team})
+            return render(request, self.template_name, context)
+
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            messages.error(request, 'Please select a valid user.')
+            return render(request, self.template_name, context)
 
         if TeamMembership.objects.filter(team=team, user=user).exists():
             messages.error(request, f'{user.name} is already a member of this team.')
-            return render(request, self.template_name, {'team': team})
+            return render(request, self.template_name, context)
 
         try:
             TeamMembership.objects.create(user=user, team=team, role=role)
         except IntegrityError:
             messages.error(request, f'{user.name} is already a member of this team.')
-            return render(request, self.template_name, {'team': team})
+            return render(request, self.template_name, context)
         messages.success(request, f'{user.name} added to {team.name}.')
         return redirect('team_detail', team_id=team.id)
+
+    def _available_users(self, team):
+        existing_ids = TeamMembership.objects.filter(team=team).values_list('user_id', flat=True)
+        return User.objects.exclude(id__in=existing_ids).order_by('name')
 
 
 class TeamRemoveMemberView(RoleRequiredMixin, View):
