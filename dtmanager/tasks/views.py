@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
+from django.utils.dateparse import parse_datetime
 from .models import Task, TaskAssignment, Subtask, Reminder
 from projects.models import Project
 from users.mixins import LoginRequiredMixin, RoleRequiredMixin
@@ -189,7 +190,12 @@ class TaskAssignView(RoleRequiredMixin, View):
             messages.error(request, 'You do not have permission to assign that task.')
             return redirect('task_detail', task_id=task.id)
 
-        user_id = request.POST.get('user_id')
+        try:
+            user_id = int(request.POST.get('user_id'))
+        except (TypeError, ValueError):
+            messages.error(request, 'Invalid user selected.')
+            return redirect('task_detail', task_id=task.id)
+
         is_team_member = TeamMembership.objects.filter(team=task.project.team, user_id=user_id).exists()
         if not is_team_member:
             messages.error(request, "That user is not a member of this task's team.")
@@ -225,10 +231,11 @@ class ReminderCreateView(RoleRequiredMixin, View):
 
         reminder_time = request.POST.get('reminder_time')
         reminder_type = request.POST.get('reminder_type')
-        if not reminder_time or reminder_type not in ('email', 'popup'):
+        parsed_time = parse_datetime(reminder_time) if reminder_time else None
+        if not parsed_time or reminder_type not in ('email', 'popup'):
             messages.error(request, 'A valid date/time and reminder type are required.')
             return redirect('task_detail', task_id=task.id)
 
-        Reminder.objects.create(task=task, reminder_time=reminder_time, reminder_type=reminder_type)
+        Reminder.objects.create(task=task, reminder_time=parsed_time, reminder_type=reminder_type)
         messages.success(request, 'Reminder added.')
         return redirect('task_detail', task_id=task.id)

@@ -133,3 +133,20 @@ class TaskViewTests(TestCase):
         response = self.client.post(reverse('task_delete', args=[task.id]))
         self.assertRedirects(response, reverse('project_detail', args=[self.project.id]))
         self.assertFalse(Task.objects.filter(id=task.id).exists())
+
+    def test_assign_rejects_non_numeric_user_id(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.post(reverse('task_assign', args=[task.id]), {'user_id': 'not-a-number'})
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertFalse(TaskAssignment.objects.filter(task=task).exists())
+
+    def test_reminder_rejects_malformed_time(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.post(reverse('reminder_create', args=[task.id]), {
+            'reminder_time': 'not-a-date',
+            'reminder_type': 'popup',
+        })
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertFalse(Reminder.objects.filter(task=task).exists())
