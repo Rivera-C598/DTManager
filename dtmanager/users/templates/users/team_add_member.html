@@ -22,29 +22,31 @@
     </div>
   </nav>
   <main class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
-    <div class="card shadow p-4" style="width: 100%; max-width: 450px;">
-      <a href="{% url 'team_detail' team.id %}">&larr; Back to {{ team.name }}</a>
-      <h2 class="text-center mb-4">Add Member to {{ team.name }}</h2>
-      {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <div class="mb-3">
-          <label class="form-label">Member email</label>
-          <input type="email" class="form-control" name="email" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Role on this team</label>
-          <select class="form-select" name="role" required>
-            <option value="member">Member</option>
-            <option value="manager">Manager</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary w-100">Add Member</button>
-      </form>
+    <div style="width: 100%; max-width: 450px;">
+      <a href="{% url 'team_detail' team.id %}" class="d-inline-block mb-2">&larr; Back to {{ team.name }}</a>
+      <div class="card shadow p-4">
+        <h2 class="text-center mb-4">Add Member to {{ team.name }}</h2>
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Member email</label>
+            <input type="email" class="form-control" name="email" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Role on this team</label>
+            <select class="form-select" name="role" required>
+              <option value="member">Member</option>
+              <option value="manager">Manager</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Add Member</button>
+        </form>
+      </div>
     </div>
   </main>
 </body>

@@ -27,7 +27,7 @@
         <div class="alert alert-{{ message.tags }}">{{ message }}</div>
       {% endfor %}
     {% endif %}
-    <a href="{% url 'project_detail' task.project.id %}">&larr; Back to {{ task.project.name }}</a>
+    <a href="{% url 'project_detail' task.project.id %}" class="d-inline-block mb-2">&larr; Back to {{ task.project.name }}</a>
 
     <div class="d-flex justify-content-between align-items-center">
       <h2>{{ task.title }}</h2>

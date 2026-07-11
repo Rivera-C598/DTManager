@@ -22,34 +22,36 @@
     </div>
   </nav>
   <main class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
-    <div class="card shadow p-4" style="width: 100%; max-width: 450px;">
-      <a href="{% url 'dashboard' %}">&larr; Back to Dashboard</a>
-      <h2 class="text-center mb-4">Edit Profile</h2>
-      {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <div class="mb-3">
-          <label class="form-label">Name</label>
-          <input type="text" class="form-control" name="name" value="{{ user.name }}" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Email</label>
-          <input type="email" class="form-control" name="email" value="{{ user.email }}" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">New Password (optional)</label>
-          <input type="password" class="form-control" name="new_password">
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Confirm New Password</label>
-          <input type="password" class="form-control" name="confirm_password">
-        </div>
-        <button type="submit" class="btn btn-primary w-100">Save Changes</button>
-      </form>
+    <div style="width: 100%; max-width: 450px;">
+      <a href="{% url 'dashboard' %}" class="d-inline-block mb-2">&larr; Back to Dashboard</a>
+      <div class="card shadow p-4">
+        <h2 class="text-center mb-4">Edit Profile</h2>
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Name</label>
+            <input type="text" class="form-control" name="name" value="{{ user.name }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Email</label>
+            <input type="email" class="form-control" name="email" value="{{ user.email }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">New Password (optional)</label>
+            <input type="password" class="form-control" name="new_password">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Confirm New Password</label>
+            <input type="password" class="form-control" name="confirm_password">
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Save Changes</button>
+        </form>
+      </div>
     </div>
   </main>
 </body>

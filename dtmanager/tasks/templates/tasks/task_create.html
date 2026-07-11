@@ -22,38 +22,40 @@
     </div>
   </nav>
   <main class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
-    <div class="card shadow p-4" style="width: 100%; max-width: 500px;">
-      <a href="{% url 'project_detail' project.id %}">&larr; Back to {{ project.name }}</a>
-      <h2 class="text-center mb-4">New Task for {{ project.name }}</h2>
-      {% if messages %}
-        {% for message in messages %}
-          <div class="alert alert-{{ message.tags }}">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-      <form method="post">
-        {% csrf_token %}
-        <div class="mb-3">
-          <label class="form-label">Title</label>
-          <input type="text" class="form-control" name="title" required>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Description</label>
-          <textarea class="form-control" name="description" rows="3"></textarea>
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Due Date</label>
-          <input type="date" class="form-control" name="due_date">
-        </div>
-        <div class="mb-3">
-          <label class="form-label">Priority</label>
-          <select class="form-select" name="priority">
-            <option value="low">Low</option>
-            <option value="medium" selected>Medium</option>
-            <option value="high">High</option>
-          </select>
-        </div>
-        <button type="submit" class="btn btn-primary w-100">Create Task</button>
-      </form>
+    <div style="width: 100%; max-width: 500px;">
+      <a href="{% url 'project_detail' project.id %}" class="d-inline-block mb-2">&larr; Back to {{ project.name }}</a>
+      <div class="card shadow p-4">
+        <h2 class="text-center mb-4">New Task for {{ project.name }}</h2>
+        {% if messages %}
+          {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+          {% endfor %}
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label">Title</label>
+            <input type="text" class="form-control" name="title" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Description</label>
+            <textarea class="form-control" name="description" rows="3"></textarea>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Due Date</label>
+            <input type="date" class="form-control" name="due_date">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Priority</label>
+            <select class="form-select" name="priority">
+              <option value="low">Low</option>
+              <option value="medium" selected>Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Create Task</button>
+        </form>
+      </div>
     </div>
   </main>
 </body>

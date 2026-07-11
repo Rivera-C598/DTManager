@@ -27,7 +27,7 @@
         <div class="alert alert-{{ message.tags }}">{{ message }}</div>
       {% endfor %}
     {% endif %}
-    <a href="{% url 'team_list' %}">&larr; Back to Teams</a>
+    <a href="{% url 'team_list' %}" class="d-inline-block mb-2">&larr; Back to Teams</a>
     <h2>{{ team.name }}</h2>
     <p>{{ team.description }}</p>
 
