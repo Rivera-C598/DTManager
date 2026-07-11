@@ -359,6 +359,16 @@ class TeamViewTests(TestCase):
         self.assertRedirects(response, reverse('team_detail', args=[team.id]))
         self.assertFalse(TeamMembership.objects.filter(id=membership.id).exists())
 
+    def test_team_detail_renders_remove_confirmation_modal(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=team, role='manager')
+        membership = TeamMembership.objects.create(user=self.member, team=team, role='member')
+
+        self._login_as(self.manager)
+        response = self.client.get(reverse('team_detail', args=[team.id]))
+        self.assertContains(response, 'id="confirmDeleteModal"')
+        self.assertContains(response, f'data-delete-url="{reverse("team_remove_member", args=[team.id, membership.id])}"')
+
     def test_manager_cannot_remove_member_from_team_they_do_not_manage(self):
         team = Team.objects.create(name='Team A')
         TeamMembership.objects.create(user=self.outsider, team=team, role='manager')

@@ -134,6 +134,13 @@ class TaskViewTests(TestCase):
         self.assertRedirects(response, reverse('project_detail', args=[self.project.id]))
         self.assertFalse(Task.objects.filter(id=task.id).exists())
 
+    def test_task_detail_renders_delete_confirmation_modal(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertContains(response, 'id="confirmDeleteModal"')
+        self.assertContains(response, f'data-delete-url="{reverse("task_delete", args=[task.id])}"')
+
     def test_assign_rejects_non_numeric_user_id(self):
         task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
         self._login_as(self.manager)

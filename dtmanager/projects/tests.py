@@ -103,3 +103,10 @@ class ProjectViewTests(TestCase):
         response = self.client.post(reverse('project_delete', args=[project.id]))
         self.assertRedirects(response, reverse('project_list'))
         self.assertFalse(Project.objects.filter(id=project.id).exists())
+
+    def test_project_detail_renders_delete_confirmation_modal(self):
+        project = Project.objects.create(name='Doomed', created_by=self.manager, team=self.team)
+        self._login_as(self.manager)
+        response = self.client.get(reverse('project_detail', args=[project.id]))
+        self.assertContains(response, 'id="confirmDeleteModal"')
+        self.assertContains(response, f'data-delete-url="{reverse("project_delete", args=[project.id])}"')
