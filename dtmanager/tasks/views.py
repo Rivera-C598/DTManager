@@ -1,7 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
-from django.utils.dateparse import parse_datetime
+from django.utils.dateparse import parse_datetime, parse_date
+from django.utils import timezone
 from .models import Task, TaskAssignment, Subtask, Reminder
 from projects.models import Project
 from users.mixins import LoginRequiredMixin, RoleRequiredMixin
@@ -35,12 +36,28 @@ class TaskCreateView(RoleRequiredMixin, View):
             messages.error(request, 'Title is required.')
             return render(request, self.template_name, {'project': project})
 
+        due_date_raw = request.POST.get('due_date')
+        due_date = parse_date(due_date_raw) if due_date_raw else None
+        if due_date_raw and due_date is None:
+            messages.error(request, 'Invalid due date.')
+            return render(request, self.template_name, {'project': project})
+
+        status = request.POST.get('status') or 'pending'
+        if status not in dict(Task.STATUS_CHOICES):
+            messages.error(request, 'Invalid status.')
+            return render(request, self.template_name, {'project': project})
+
+        priority = request.POST.get('priority') or 'medium'
+        if priority not in dict(Task.PRIORITY_CHOICES):
+            messages.error(request, 'Invalid priority.')
+            return render(request, self.template_name, {'project': project})
+
         task = Task.objects.create(
             title=title,
             description=request.POST.get('description', '').strip(),
-            due_date=request.POST.get('due_date') or None,
-            status=request.POST.get('status') or 'pending',
-            priority=request.POST.get('priority') or 'medium',
+            due_date=due_date,
+            status=status,
+            priority=priority,
             created_by_id=request.session['user_id'],
             project=project,
         )
@@ -99,11 +116,27 @@ class TaskEditView(RoleRequiredMixin, View):
         if task is None:
             return redirect('project_list')
 
+        due_date_raw = request.POST.get('due_date')
+        due_date = parse_date(due_date_raw) if due_date_raw else None
+        if due_date_raw and due_date is None:
+            messages.error(request, 'Invalid due date.')
+            return render(request, self.template_name, {'task': task})
+
+        status = request.POST.get('status', task.status)
+        if status not in dict(Task.STATUS_CHOICES):
+            messages.error(request, 'Invalid status.')
+            return render(request, self.template_name, {'task': task})
+
+        priority = request.POST.get('priority', task.priority)
+        if priority not in dict(Task.PRIORITY_CHOICES):
+            messages.error(request, 'Invalid priority.')
+            return render(request, self.template_name, {'task': task})
+
         task.title = request.POST.get('title', '').strip()
         task.description = request.POST.get('description', '').strip()
-        task.due_date = request.POST.get('due_date') or None
-        task.status = request.POST.get('status', task.status)
-        task.priority = request.POST.get('priority', task.priority)
+        task.due_date = due_date
+        task.status = status
+        task.priority = priority
         task.save()
         messages.success(request, 'Task updated.')
         return redirect('task_detail', task_id=task.id)
@@ -232,6 +265,8 @@ class ReminderCreateView(RoleRequiredMixin, View):
         reminder_time = request.POST.get('reminder_time')
         reminder_type = request.POST.get('reminder_type')
         parsed_time = parse_datetime(reminder_time) if reminder_time else None
+        if parsed_time and timezone.is_naive(parsed_time):
+            parsed_time = timezone.make_aware(parsed_time)
         if not parsed_time or reminder_type not in ('email', 'popup'):
             messages.error(request, 'A valid date/time and reminder type are required.')
             return redirect('task_detail', task_id=task.id)

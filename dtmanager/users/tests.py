@@ -240,6 +240,17 @@ class EditProfileViewTests(TestCase):
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'ada7@example.com')
 
+    def test_rejects_blank_name_and_email(self):
+        self._login()
+        response = self.client.post(reverse('edit_profile'), {
+            'name': '',
+            'email': '',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.name, 'Ada')
+        self.assertEqual(self.user.email, 'ada7@example.com')
+
 
 from users.models import Team, TeamMembership
 

@@ -97,6 +97,10 @@ class EditProfileView(LoginRequiredMixin, View):
         name = request.POST.get('name', '').strip()
         email = request.POST.get('email', '').strip().lower()
 
+        if not name or not email:
+            messages.error(request, 'Name and email are required.')
+            return render(request, self.template_name, {'user': user})
+
         if User.objects.exclude(id=user.id).filter(email=email).exists():
             messages.error(request, 'That email is already in use by another account.')
             return render(request, self.template_name, {'user': user})
@@ -257,7 +261,11 @@ class TeamAddMemberView(RoleRequiredMixin, View):
             messages.error(request, f'{user.name} is already a member of this team.')
             return render(request, self.template_name, {'team': team})
 
-        TeamMembership.objects.create(user=user, team=team, role=role)
+        try:
+            TeamMembership.objects.create(user=user, team=team, role=role)
+        except IntegrityError:
+            messages.error(request, f'{user.name} is already a member of this team.')
+            return render(request, self.template_name, {'team': team})
         messages.success(request, f'{user.name} added to {team.name}.')
         return redirect('team_detail', team_id=team.id)
 

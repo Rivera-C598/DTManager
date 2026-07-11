@@ -150,3 +150,32 @@ class TaskViewTests(TestCase):
         })
         self.assertRedirects(response, reverse('task_detail', args=[task.id]))
         self.assertFalse(Reminder.objects.filter(task=task).exists())
+
+    def test_create_rejects_invalid_priority(self):
+        self._login_as(self.manager)
+        response = self.client.post(reverse('task_create', args=[self.project.id]), {
+            'title': 'Bad Priority Task',
+            'priority': 'urgent-ish',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Task.objects.filter(title='Bad Priority Task').exists())
+
+    def test_create_rejects_invalid_due_date(self):
+        self._login_as(self.manager)
+        response = self.client.post(reverse('task_create', args=[self.project.id]), {
+            'title': 'Bad Date Task',
+            'due_date': 'not-a-date',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Task.objects.filter(title='Bad Date Task').exists())
+
+    def test_edit_rejects_invalid_status(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        self._login_as(self.manager)
+        response = self.client.post(reverse('task_edit', args=[task.id]), {
+            'title': 'T1',
+            'status': 'not-a-real-status',
+        })
+        self.assertEqual(response.status_code, 200)
+        task.refresh_from_db()
+        self.assertEqual(task.status, 'pending')
