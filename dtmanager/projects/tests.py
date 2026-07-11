@@ -36,6 +36,15 @@ class ProjectViewTests(TestCase):
         self.assertEqual(project.created_by, self.manager)
         self.assertEqual(project.team, self.team)
 
+    def test_create_rejects_non_numeric_team_id(self):
+        self._login_as(self.manager)
+        response = self.client.post(reverse('project_create'), {
+            'name': 'Bad Team Id',
+            'team_id': 'not-a-number',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Project.objects.filter(name='Bad Team Id').exists())
+
     def test_manager_cannot_create_project_for_team_they_do_not_manage(self):
         self._login_as(self.manager)
         response = self.client.post(reverse('project_create'), {

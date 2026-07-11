@@ -37,6 +37,12 @@ class ProjectCreateView(RoleRequiredMixin, View):
             messages.error(request, 'Name and team are required.')
             return render(request, self.template_name, {'teams': teams})
 
+        try:
+            team_id = int(team_id)
+        except (TypeError, ValueError):
+            messages.error(request, 'Invalid team selected.')
+            return render(request, self.template_name, {'teams': teams})
+
         if not teams.filter(id=team_id).exists():
             messages.error(request, 'Invalid team selected.')
             return render(request, self.template_name, {'teams': teams})
