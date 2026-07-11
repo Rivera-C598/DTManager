@@ -536,3 +536,12 @@ class AdminUserManagementTests(TestCase):
         self.assertRedirects(response, reverse('admin_user_list'))
         self.manager.refresh_from_db()
         self.assertEqual(self.manager.role, 'manager')
+
+    def test_cannot_demote_last_remaining_admin(self):
+        self._login_as(self.admin)
+        response = self.client.post(reverse('admin_user_role_update', args=[self.admin.id]), {
+            'role': 'manager',
+        })
+        self.assertRedirects(response, reverse('admin_user_list'))
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.role, 'admin')

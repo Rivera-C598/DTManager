@@ -320,12 +320,20 @@ class AdminUserRoleUpdateView(RoleRequiredMixin, View):
     allowed_roles = ['admin']
 
     def post(self, request, user_id):
+        # Note: role changes take effect on the target user's next login —
+        # their current session (if any) keeps the old role until then,
+        # since RoleRequiredMixin reads role from the session, not a live DB read.
         user = get_object_or_404(User, id=user_id)
         role = request.POST.get('role')
         if role not in dict(User.ROLE_CHOICES):
             messages.error(request, 'Invalid role.')
             return redirect('admin_user_list')
+
+        if user.role == 'admin' and role != 'admin' and User.objects.filter(role='admin').count() <= 1:
+            messages.error(request, 'Cannot change this role: at least one admin must remain.')
+            return redirect('admin_user_list')
+
         user.role = role
         user.save()
-        messages.success(request, f"{user.name}'s role updated to {role}.")
+        messages.success(request, f"{user.name}'s role updated to {role}. This takes effect the next time they log in.")
         return redirect('admin_user_list')
