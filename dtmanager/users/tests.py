@@ -14,6 +14,20 @@ class RoleChoicesTests(TestCase):
 
 
 class AuthViewTests(TestCase):
+    def test_home_shows_welcome_page_for_anonymous_user(self):
+        response = self.client.get(reverse('index'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Welcome to TaskSphere')
+
+    def test_home_redirects_logged_in_user_to_dashboard(self):
+        user = User.objects.create(name='Ada', email='ada.home@example.com', password='x', role='member')
+        session = self.client.session
+        session['user_id'] = user.id
+        session['role'] = user.role
+        session.save()
+        response = self.client.get(reverse('index'))
+        self.assertRedirects(response, reverse('dashboard'))
+
     def test_register_creates_user_and_redirects_to_login(self):
         response = self.client.post(reverse('register'), {
             'name': 'Ada Lovelace',

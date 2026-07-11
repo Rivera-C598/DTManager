@@ -12,7 +12,10 @@
       <a class="navbar-brand" href="{% url 'index' %}">TaskSphere</a>
       <div class="collapse navbar-collapse">
         <ul class="navbar-nav ms-auto">
-          <li class="nav-item"><a class="nav-link" href="{% url 'project_detail' task.project.id %}">Back to Project</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'team_list' %}">Teams</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'project_list' %}">Projects</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'edit_profile' %}">{{ request.session.name }}</a></li>
           <li class="nav-item"><a class="nav-link" href="{% url 'logout' %}">Logout</a></li>
         </ul>
       </div>
@@ -24,6 +27,7 @@
         <div class="alert alert-{{ message.tags }}">{{ message }}</div>
       {% endfor %}
     {% endif %}
+    <a href="{% url 'project_detail' task.project.id %}">&larr; Back to {{ task.project.name }}</a>
 
     <div class="d-flex justify-content-between align-items-center">
       <h2>{{ task.title }}</h2>

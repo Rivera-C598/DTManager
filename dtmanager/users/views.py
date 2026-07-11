@@ -13,6 +13,8 @@ class HomeView(View):
     template_name = 'users/index.html'
 
     def get(self, request):
+        if request.session.get('user_id'):
+            return redirect('dashboard')
         return render(request, self.template_name)
 
 

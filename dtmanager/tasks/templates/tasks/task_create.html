@@ -10,10 +10,20 @@
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
     <div class="container-fluid">
       <a class="navbar-brand" href="{% url 'index' %}">TaskSphere</a>
+      <div class="collapse navbar-collapse">
+        <ul class="navbar-nav ms-auto">
+          <li class="nav-item"><a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'team_list' %}">Teams</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'project_list' %}">Projects</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'edit_profile' %}">{{ request.session.name }}</a></li>
+          <li class="nav-item"><a class="nav-link" href="{% url 'logout' %}">Logout</a></li>
+        </ul>
+      </div>
     </div>
   </nav>
   <main class="container d-flex justify-content-center align-items-center" style="min-height: 80vh;">
     <div class="card shadow p-4" style="width: 100%; max-width: 500px;">
+      <a href="{% url 'project_detail' project.id %}">&larr; Back to {{ project.name }}</a>
       <h2 class="text-center mb-4">New Task for {{ project.name }}</h2>
       {% if messages %}
         {% for message in messages %}
