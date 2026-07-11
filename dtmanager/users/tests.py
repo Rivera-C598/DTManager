@@ -393,6 +393,18 @@ class TeamViewTests(TestCase):
         self.assertRedirects(response, reverse('team_detail', args=[team.id]))
         self.assertTrue(TeamMembership.objects.filter(id=membership.id).exists())
 
+    def test_team_list_empty_state_shows_create_cta_for_manager(self):
+        self._login_as(self.manager)
+        response = self.client.get(reverse('team_list'))
+        self.assertContains(response, 'Create your first team')
+
+    def test_team_detail_shows_avatar_initial_for_members(self):
+        team = Team.objects.create(name='Team A')
+        TeamMembership.objects.create(user=self.manager, team=team, role='manager')
+        self._login_as(self.manager)
+        response = self.client.get(reverse('team_detail', args=[team.id]))
+        self.assertContains(response, '>M<')
+
 
 from projects.models import Project
 from tasks.models import Task, TaskAssignment, Reminder
@@ -495,6 +507,11 @@ class DashboardViewTests(TestCase):
         self._login_as(self.admin)
         response = self.client.get(reverse('dashboard'))
         self.assertContains(response, '<span class="badge bg-secondary">Admin</span>')
+
+    def test_dashboard_loads_bootstrap_icons(self):
+        self._login_as(self.admin)
+        response = self.client.get(reverse('dashboard'))
+        self.assertContains(response, 'bootstrap-icons')
 
 
 class AdminUserManagementTests(TestCase):

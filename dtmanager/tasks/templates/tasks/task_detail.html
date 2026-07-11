@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>TaskSphere | {{ task.title }}</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
 </head>
 <body>
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
@@ -43,8 +44,8 @@
     </div>
     <p>{{ task.description }}</p>
     <p>
-      <span class="badge bg-secondary">{{ task.get_status_display }}</span>
-      <span class="badge bg-info text-dark">{{ task.get_priority_display }} priority</span>
+      <span class="badge {% if task.status == 'completed' %}bg-success{% elif task.status == 'in_progress' %}bg-info text-dark{% else %}bg-secondary{% endif %}">{{ task.get_status_display }}</span>
+      <span class="badge {% if task.priority == 'high' %}bg-danger{% elif task.priority == 'medium' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ task.get_priority_display }} priority</span>
       {% if task.due_date %}<span class="text-muted">Due {{ task.due_date }}</span>{% endif %}
     </p>
 
@@ -71,7 +72,10 @@
           </form>
         </li>
       {% empty %}
-        <li class="list-group-item">No subtasks yet.</li>
+        <li class="list-group-item text-center text-muted py-3">
+          <i class="bi bi-list-check d-block mb-1"></i>
+          No subtasks yet.
+        </li>
       {% endfor %}
     </ul>
     {% if can_manage %}
@@ -86,7 +90,7 @@
     <ul class="list-group mb-2">
       {% for assignment in assignments %}
         <li class="list-group-item d-flex justify-content-between align-items-center">
-          {{ assignment.user.name }}
+          <span><span class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle me-2" style="width: 28px; height: 28px; font-size: 0.85rem;">{{ assignment.user.name|first|upper }}</span>{{ assignment.user.name }}</span>
           {% if can_manage %}
             <form method="post" action="{% url 'task_unassign' task.id assignment.user.id %}">
               {% csrf_token %}
@@ -95,7 +99,10 @@
           {% endif %}
         </li>
       {% empty %}
-        <li class="list-group-item">No one assigned yet.</li>
+        <li class="list-group-item text-center text-muted py-3">
+          <i class="bi bi-person-x d-block mb-1"></i>
+          No one assigned yet.
+        </li>
       {% endfor %}
     </ul>
     {% if can_manage %}

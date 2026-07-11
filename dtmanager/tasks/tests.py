@@ -200,3 +200,15 @@ class TaskViewTests(TestCase):
         self._login_as(self.manager)
         response = self.client.get(reverse('task_detail', args=[task.id]))
         self.assertContains(response, 'Upcoming')
+
+    def test_high_priority_badge_uses_danger_color(self):
+        task = Task.objects.create(title='Urgent', created_by=self.manager, project=self.project, priority='high')
+        self._login_as(self.manager)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertContains(response, 'bg-danger')
+
+    def test_completed_status_badge_uses_success_color(self):
+        task = Task.objects.create(title='Done', created_by=self.manager, project=self.project, status='completed')
+        self._login_as(self.manager)
+        response = self.client.get(reverse('task_detail', args=[task.id]))
+        self.assertContains(response, 'bg-success')
