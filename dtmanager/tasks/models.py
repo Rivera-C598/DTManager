@@ -1,4 +1,6 @@
 from django.db import models
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from users.models import User
 from projects.models import Project
 
@@ -39,6 +41,13 @@ class Reminder(models.Model):
     task = models.ForeignKey(Task, on_delete=models.CASCADE, related_name='reminders')
     reminder_time = models.DateTimeField()
     reminder_type = models.CharField(max_length=10, choices=REMINDER_TYPE_CHOICES)
+
+    def save(self, *args, **kwargs):
+        if isinstance(self.reminder_time, str):
+            self.reminder_time = parse_datetime(self.reminder_time)
+        if self.reminder_time and timezone.is_naive(self.reminder_time):
+            self.reminder_time = timezone.make_aware(self.reminder_time)
+        super().save(*args, **kwargs)
 
 class Subtask(models.Model):
     STATUS_CHOICES = [

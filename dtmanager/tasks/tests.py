@@ -1,5 +1,8 @@
+from datetime import datetime
+
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from users.models import User, Team, TeamMembership
 from projects.models import Project
 from tasks.models import Task, TaskAssignment, Subtask, Reminder
@@ -212,3 +215,10 @@ class TaskViewTests(TestCase):
         self._login_as(self.manager)
         response = self.client.get(reverse('task_detail', args=[task.id]))
         self.assertContains(response, 'bg-success')
+
+    def test_reminder_created_with_naive_datetime_is_stored_aware(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        reminder = Reminder.objects.create(
+            task=task, reminder_time=datetime(2026, 8, 1, 9, 0, 0), reminder_type='popup'
+        )
+        self.assertTrue(timezone.is_aware(reminder.reminder_time))
