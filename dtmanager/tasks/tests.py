@@ -170,6 +170,20 @@ class TaskViewTests(TransactionTestCase):
         self.assertRedirects(response, reverse('project_detail', args=[self.project.id]))
         self.assertFalse(Task.objects.filter(id=task.id).exists())
 
+    def test_delete_task_removes_subtasks_assignments_and_reminders(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        Subtask.objects.create(task=task, title='Sub 1')
+        TaskAssignment.objects.create(task=task, user=self.member)
+        Reminder.objects.create(task=task, reminder_time='2026-08-01 09:00:00', reminder_type='popup')
+        self._login_as(self.manager)
+
+        self.client.post(reverse('task_delete', args=[task.id]))
+
+        self.assertFalse(Task.objects.filter(id=task.id).exists())
+        self.assertFalse(Subtask.objects.filter(task_id=task.id).exists())
+        self.assertFalse(TaskAssignment.objects.filter(task_id=task.id).exists())
+        self.assertFalse(Reminder.objects.filter(task_id=task.id).exists())
+
     def test_task_detail_renders_delete_confirmation_modal(self):
         task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
         self._login_as(self.manager)

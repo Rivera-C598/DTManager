@@ -163,7 +163,8 @@ class TaskDeleteView(RoleRequiredMixin, View):
             messages.error(request, 'You do not have permission to delete that task.')
             return redirect('task_detail', task_id=task.id)
         project_id = task.project_id
-        task.delete()
+        with connection.cursor() as cursor:
+            cursor.execute('CALL sp_delete_task_cascade(%s)', [task.id])
         messages.success(request, 'Task deleted.')
         return redirect('project_detail', project_id=project_id)
 
