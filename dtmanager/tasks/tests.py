@@ -222,3 +222,30 @@ class TaskViewTests(TestCase):
             task=task, reminder_time=datetime(2026, 8, 1, 9, 0, 0), reminder_type='popup'
         )
         self.assertTrue(timezone.is_aware(reminder.reminder_time))
+
+
+from django.db import connection
+
+
+class StoredProcedureSetupTests(TestCase):
+    def test_procedures_and_views_exist(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT ROUTINE_NAME FROM information_schema.ROUTINES "
+                "WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = 'PROCEDURE' "
+                "AND ROUTINE_NAME IN (%s, %s, %s)",
+                ['sp_create_task_with_reminder', 'sp_assign_user_to_task', 'sp_delete_task_cascade'],
+            )
+            procedures = {row[0] for row in cursor.fetchall()}
+
+            cursor.execute(
+                "SELECT TABLE_NAME FROM information_schema.VIEWS "
+                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (%s, %s)",
+                ['vw_project_summary', 'vw_user_task_load'],
+            )
+            views = {row[0] for row in cursor.fetchall()}
+
+        self.assertEqual(procedures, {
+            'sp_create_task_with_reminder', 'sp_assign_user_to_task', 'sp_delete_task_cascade',
+        })
+        self.assertEqual(views, {'vw_project_summary', 'vw_user_task_load'})
