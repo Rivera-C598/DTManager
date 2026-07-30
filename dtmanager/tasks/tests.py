@@ -1,6 +1,7 @@
 from datetime import datetime
 
-from django.test import TestCase
+from django.db import connection
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 from users.models import User, Team, TeamMembership
@@ -8,7 +9,7 @@ from projects.models import Project
 from tasks.models import Task, TaskAssignment, Subtask, Reminder
 
 
-class TaskViewTests(TestCase):
+class TaskViewTests(TransactionTestCase):
     def setUp(self):
         self.manager = User.objects.create(name='Mgr', email='mgr@example.com', password='x', role='manager')
         self.member = User.objects.create(name='Mem', email='mem@example.com', password='x', role='member')
@@ -222,9 +223,6 @@ class TaskViewTests(TestCase):
             task=task, reminder_time=datetime(2026, 8, 1, 9, 0, 0), reminder_type='popup'
         )
         self.assertTrue(timezone.is_aware(reminder.reminder_time))
-
-
-from django.db import connection
 
 
 class StoredProcedureSetupTests(TestCase):
