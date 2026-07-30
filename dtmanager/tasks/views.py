@@ -234,13 +234,14 @@ class TaskAssignView(RoleRequiredMixin, View):
             messages.error(request, 'Invalid user selected.')
             return redirect('task_detail', task_id=task.id)
 
-        is_team_member = TeamMembership.objects.filter(team=task.project.team, user_id=user_id).exists()
-        if not is_team_member:
-            messages.error(request, "That user is not a member of this task's team.")
-            return redirect('task_detail', task_id=task.id)
+        with connection.cursor() as cursor:
+            cursor.callproc('sp_assign_user_to_task', [task.id, user_id, task.project.team_id])
+            result = cursor.fetchone()[0]
 
-        TaskAssignment.objects.get_or_create(task=task, user_id=user_id)
-        messages.success(request, 'User assigned to task.')
+        if result == 'NOT_MEMBER':
+            messages.error(request, "That user is not a member of this task's team.")
+        else:
+            messages.success(request, 'User assigned to task.')
         return redirect('task_detail', task_id=task.id)
 
 

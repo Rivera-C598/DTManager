@@ -144,6 +144,15 @@ class TaskViewTests(TransactionTestCase):
         self.assertRedirects(response, reverse('task_detail', args=[task.id]))
         self.assertFalse(TaskAssignment.objects.filter(task=task, user=self.member).exists())
 
+    def test_manager_cannot_assign_non_team_member(self):
+        task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
+        outsider = User.objects.create(name='Outsider', email='outsider@example.com', password='x', role='member')
+        self._login_as(self.manager)
+
+        response = self.client.post(reverse('task_assign', args=[task.id]), {'user_id': outsider.id})
+        self.assertRedirects(response, reverse('task_detail', args=[task.id]))
+        self.assertFalse(TaskAssignment.objects.filter(task=task, user=outsider).exists())
+
     def test_manager_can_add_reminder(self):
         task = Task.objects.create(title='T1', created_by=self.manager, project=self.project)
         self._login_as(self.manager)
