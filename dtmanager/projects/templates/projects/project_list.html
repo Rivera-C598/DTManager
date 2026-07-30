@@ -38,17 +38,20 @@
       {% endif %}
     </div>
     <table class="table table-striped">
-      <thead><tr><th>Name</th><th>Team</th><th>Created</th></tr></thead>
+      <thead><tr><th>Name</th><th>Team</th><th>Created</th><th>Pending</th><th>In Progress</th><th>Completed</th></tr></thead>
       <tbody>
         {% for project in projects %}
           <tr>
             <td><a href="{% url 'project_detail' project.id %}">{{ project.name }}</a></td>
             <td>{{ project.team.name }}</td>
             <td>{{ project.created_at|date:"Y-m-d" }}</td>
+            <td><span class="badge bg-secondary">{{ project.task_summary.pending }}</span></td>
+            <td><span class="badge bg-info text-dark">{{ project.task_summary.in_progress }}</span></td>
+            <td><span class="badge bg-success">{{ project.task_summary.completed }}</span></td>
           </tr>
         {% empty %}
           <tr>
-            <td colspan="3" class="text-center text-muted py-4">
+            <td colspan="6" class="text-center text-muted py-4">
               <i class="bi bi-kanban display-6 d-block mb-2"></i>
               No projects yet.
               {% if request.session.role == 'manager' or request.session.role == 'admin' %}

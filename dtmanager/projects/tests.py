@@ -72,6 +72,23 @@ class ProjectViewTests(TestCase):
         self.assertContains(response, 'Visible')
         self.assertNotContains(response, 'Hidden')
 
+    def test_project_list_shows_task_status_counts(self):
+        from tasks.models import Task
+        project = Project.objects.create(name='Countable', created_by=self.manager, team=self.team)
+        Task.objects.create(title='P1', created_by=self.manager, project=project, status='pending')
+        Task.objects.create(title='P2', created_by=self.manager, project=project, status='pending')
+        Task.objects.create(title='C1', created_by=self.manager, project=project, status='completed')
+
+        self._login_as(self.manager)
+        response = self.client.get(reverse('project_list'))
+        content = response.content.decode()
+
+        self.assertIn('Countable', content)
+        row_start = content.index('Countable')
+        row = content[row_start:row_start + 400]
+        self.assertIn('2', row)
+        self.assertIn('1', row)
+
     def test_non_team_member_cannot_view_project_detail(self):
         project = Project.objects.create(name='Visible', created_by=self.manager, team=self.team)
         self._login_as(self.other_manager)

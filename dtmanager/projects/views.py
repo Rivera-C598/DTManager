@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
+from django.db import connection
 from django.db.models import Case, When, Value, IntegerField
 from .models import Project
 from users.mixins import LoginRequiredMixin, RoleRequiredMixin
@@ -13,12 +14,33 @@ class ProjectListView(LoginRequiredMixin, View):
     def get(self, request):
         role = request.session.get('role')
         if role == 'admin':
-            projects = Project.objects.select_related('team').all().order_by('-created_at')
+            projects = list(Project.objects.select_related('team').all().order_by('-created_at'))
         else:
-            projects = Project.objects.select_related('team').filter(
+            projects = list(Project.objects.select_related('team').filter(
                 team__teammembership__user_id=request.session['user_id']
-            ).distinct().order_by('-created_at')
+            ).distinct().order_by('-created_at'))
+
+        self._attach_task_summaries(projects)
         return render(request, self.template_name, {'projects': projects})
+
+    def _attach_task_summaries(self, projects):
+        default_summary = {'pending': 0, 'in_progress': 0, 'completed': 0}
+        if not projects:
+            return
+        ids = [p.id for p in projects]
+        placeholders = ','.join(['%s'] * len(ids))
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f'SELECT project_id, pending_tasks, in_progress_tasks, completed_tasks '
+                f'FROM vw_project_summary WHERE project_id IN ({placeholders})',
+                ids,
+            )
+            summaries = {
+                row[0]: {'pending': row[1], 'in_progress': row[2], 'completed': row[3]}
+                for row in cursor.fetchall()
+            }
+        for project in projects:
+            project.task_summary = summaries.get(project.id, default_summary)
 
 
 class ProjectCreateView(RoleRequiredMixin, View):
