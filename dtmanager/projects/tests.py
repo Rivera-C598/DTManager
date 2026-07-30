@@ -81,13 +81,11 @@ class ProjectViewTests(TestCase):
 
         self._login_as(self.manager)
         response = self.client.get(reverse('project_list'))
-        content = response.content.decode()
 
-        self.assertIn('Countable', content)
-        row_start = content.index('Countable')
-        row = content[row_start:row_start + 400]
-        self.assertIn('2', row)
-        self.assertIn('1', row)
+        self.assertContains(response, 'Countable')
+        self.assertContains(response, '<span class="badge bg-secondary">2</span>')
+        self.assertContains(response, '<span class="badge bg-info text-dark">0</span>')
+        self.assertContains(response, '<span class="badge bg-success">1</span>')
 
     def test_non_team_member_cannot_view_project_detail(self):
         project = Project.objects.create(name='Visible', created_by=self.manager, team=self.team)
