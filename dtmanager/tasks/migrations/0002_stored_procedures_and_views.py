@@ -14,6 +14,10 @@ BEGIN
   VALUES (p_title, p_description, p_due_date, p_status, p_priority, NOW(), NOW(), p_created_by_id, p_project_id);
   SET v_task_id = LAST_INSERT_ID();
   IF p_due_date IS NOT NULL THEN
+    -- Stored as a naive UTC timestamp, matching settings.TIME_ZONE='UTC'.
+    -- Bypasses Reminder.save()'s make_aware() normalization (ORM-created
+    -- reminders go through that instead) -- if TIME_ZONE ever changes,
+    -- this and the ORM path would need to be reconciled.
     INSERT INTO tasks_reminder (task_id, reminder_time, reminder_type)
     VALUES (v_task_id, TIMESTAMP(p_due_date), 'popup');
   END IF;
