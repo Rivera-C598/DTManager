@@ -140,3 +140,25 @@ class ProjectViewTests(TestCase):
         self.assertIn('<del', content)
         self.assertLess(content.index('Pending One'), content.index('Completed One'))
         self.assertLess(content.index('InProgress One'), content.index('Completed One'))
+
+    def test_project_detail_shows_team_workload(self):
+        from tasks.models import Task, TaskAssignment
+        project = Project.objects.create(name='Workload Test', created_by=self.manager, team=self.team)
+        overdue_task = Task.objects.create(
+            title='Overdue task', created_by=self.manager, project=project,
+            status='pending', due_date='2020-01-01',
+        )
+        current_task = Task.objects.create(
+            title='Current task', created_by=self.manager, project=project,
+            status='pending', due_date='2099-01-01',
+        )
+        TaskAssignment.objects.create(task=overdue_task, user=self.member)
+        TaskAssignment.objects.create(task=current_task, user=self.member)
+
+        self._login_as(self.manager)
+        response = self.client.get(reverse('project_detail', args=[project.id]))
+        content = response.content.decode()
+
+        self.assertIn('Mem', content)
+        self.assertIn('<span class="badge bg-secondary">2 assigned</span>', content)
+        self.assertIn('<span class="badge bg-danger">1 overdue</span>', content)

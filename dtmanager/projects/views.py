@@ -119,8 +119,30 @@ class ProjectDetailView(LoginRequiredMixin, View):
             'project': project,
             'tasks': tasks,
             'can_manage': can_manage,
+            'workload': self._workload(project),
         }
         return render(request, self.template_name, context)
+
+    def _workload(self, project):
+        if project.team_id is None:
+            return []
+        member_ids = list(
+            TeamMembership.objects.filter(team_id=project.team_id).values_list('user_id', flat=True)
+        )
+        if not member_ids:
+            return []
+        placeholders = ','.join(['%s'] * len(member_ids))
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f'SELECT user_id, user_name, assigned_count, overdue_count '
+                f'FROM vw_user_task_load WHERE user_id IN ({placeholders}) ORDER BY user_name',
+                member_ids,
+            )
+            rows = cursor.fetchall()
+        return [
+            {'user_id': row[0], 'user_name': row[1], 'assigned_count': row[2], 'overdue_count': row[3]}
+            for row in rows
+        ]
 
 
 class ProjectEditView(RoleRequiredMixin, View):
