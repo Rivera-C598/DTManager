@@ -1,6 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.views import View
 from django.contrib import messages
+from django.db import connection
 from django.utils.dateparse import parse_datetime, parse_date
 from django.utils import timezone
 from .models import Task, TaskAssignment, Subtask, Reminder
@@ -52,17 +53,20 @@ class TaskCreateView(RoleRequiredMixin, View):
             messages.error(request, 'Invalid priority.')
             return render(request, self.template_name, {'project': project})
 
-        task = Task.objects.create(
-            title=title,
-            description=request.POST.get('description', '').strip(),
-            due_date=due_date,
-            status=status,
-            priority=priority,
-            created_by_id=request.session['user_id'],
-            project=project,
-        )
-        messages.success(request, f'Task "{task.title}" created.')
-        return redirect('task_detail', task_id=task.id)
+        with connection.cursor() as cursor:
+            cursor.callproc('sp_create_task_with_reminder', [
+                title,
+                request.POST.get('description', '').strip(),
+                due_date,
+                status,
+                priority,
+                request.session['user_id'],
+                project.id,
+            ])
+            task_id = cursor.fetchone()[0]
+
+        messages.success(request, f'Task "{title}" created.')
+        return redirect('task_detail', task_id=task_id)
 
     def _get_manageable_project(self, request, project_id):
         project = get_object_or_404(Project, id=project_id)

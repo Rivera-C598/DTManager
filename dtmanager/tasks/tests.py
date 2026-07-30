@@ -40,6 +40,29 @@ class TaskViewTests(TransactionTestCase):
         self.assertEqual(task.created_by, self.manager)
         self.assertEqual(task.project, self.project)
 
+    def test_create_task_with_due_date_creates_default_reminder(self):
+        self._login_as(self.manager)
+        self.client.post(reverse('task_create', args=[self.project.id]), {
+            'title': 'Ship release',
+            'due_date': '2026-08-15',
+            'status': 'pending',
+            'priority': 'medium',
+        })
+        task = Task.objects.get(title='Ship release')
+        reminder = Reminder.objects.get(task=task)
+        self.assertEqual(reminder.reminder_type, 'popup')
+        self.assertEqual(reminder.reminder_time.date().isoformat(), '2026-08-15')
+
+    def test_create_task_without_due_date_creates_no_reminder(self):
+        self._login_as(self.manager)
+        self.client.post(reverse('task_create', args=[self.project.id]), {
+            'title': 'No due date task',
+            'status': 'pending',
+            'priority': 'medium',
+        })
+        task = Task.objects.get(title='No due date task')
+        self.assertFalse(Reminder.objects.filter(task=task).exists())
+
     def test_member_cannot_create_task(self):
         self._login_as(self.member)
         response = self.client.post(reverse('task_create', args=[self.project.id]), {'title': 'Sneaky'})
